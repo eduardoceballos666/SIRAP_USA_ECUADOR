@@ -6,13 +6,14 @@ import CountryFlag from '@/components/CountryFlag.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useSessionStore } from '@/stores/session'
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
+import { COUNTRIES } from '@/lib/defaultCountry'
 import { language } from '@/i18n'
 
 const auth = useAuthStore()
 const router = useRouter()
 const route = useRoute()
 const session = useSessionStore()
-const country = ref(['usa', 'ecuador'].includes(route.query.country) ? route.query.country : session.country)
+const country = ref(COUNTRIES.includes(route.query.country) ? route.query.country : session.country)
 const usuario = ref('operador')
 const password = ref('')
 const error = ref('')
@@ -44,6 +45,7 @@ async function submit() {
             <div class="login-country-row">
               <select id="login-country" v-model="country" class="field" :disabled="loading" required>
                 <option value="ecuador">{{ $t('Ecuador') }}</option><option value="usa">{{ $t('Estados Unidos') }}</option>
+                <option value="canada">{{ $t('canada') }}</option>
               </select>
               <CountryFlag class="login-country-flag" :country="country" />
             </div>

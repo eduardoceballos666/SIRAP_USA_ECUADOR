@@ -27,3 +27,5 @@ Los CSV, JSON y gráficos que indican YOLO/Ultralytics pertenecen a corridas ant
 ## Datos de operación
 
 Los registros de acceso se mantienen en el repositorio privado configurado. Las imágenes originales, transcripciones, CSV de detalle y credenciales no se publican con estos resúmenes agregados.
+
+[Resultados del perfil y referencia histórica separada de USA](canada/).

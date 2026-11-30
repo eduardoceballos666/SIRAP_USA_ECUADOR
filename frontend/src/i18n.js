@@ -1156,6 +1156,7 @@ const spanishAliases = {
   jurisdiction: 'Estado emisor',
   ecuador: 'Ecuador',
   usa: 'Estados Unidos',
+  canada: 'Canadá',
   'Subir Archivo': 'Subir archivo',
   'Camara local': 'Cámara Local',
   'Camara URL': 'Cámara URL',

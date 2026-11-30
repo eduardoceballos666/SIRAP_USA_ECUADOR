@@ -10,7 +10,7 @@ export const FLAG_COLORS = {
   usaRed: '#b22234', usaBlue: '#3c3b6e', white: '#ffffff',
   ecuadorYellow: '#ffdd00', ecuadorBlue: '#034ea2', ecuadorRed: '#ed1d26',
 }
-export const FLAG_SIZES = { usa: USA_FLAG, ecuador: ECUADOR_FLAG }
+export const FLAG_SIZES = { usa: USA_FLAG, ecuador: ECUADOR_FLAG, canada: { width: 200, height: 100 } }
 const STAR_DIAMETER = 6.16 // 0.0616 of the hoist
 
 // Centers of the 50 stars: rows 1, 3, 5, 7, 9 hold six, rows 2, 4, 6, 8 hold five (shifted half a step).
@@ -71,5 +71,5 @@ export function waveStrips(count, width) {
 }
 
 export function flagSize(country) {
-  return FLAG_SIZES[country === 'ecuador' ? 'ecuador' : 'usa']
+  return Object.hasOwn(FLAG_SIZES, country) ? FLAG_SIZES[country] : USA_FLAG
 }

@@ -37,7 +37,7 @@ test('a star has ten points and its first one looks straight up', () => {
   assert.ok(points.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y)))
 })
 
-test('Ecuador is 3:2 and every other profile falls back to the United States flag', () => {
+test('Ecuador is 3:2 and an unknown profile falls back to the United States flag', () => {
   assert.equal(ECUADOR_FLAG.width / ECUADOR_FLAG.height, 1.5)
   assert.equal(flagSize('ecuador'), ECUADOR_FLAG)
   assert.equal(flagSize('usa'), USA_FLAG)
@@ -94,7 +94,7 @@ test('the login screen shows a small flag beside the country selector from the f
   assert.match(row[0], /<select id="login-country" v-model="country"/)
   assert.match(row[0], /<CountryFlag class="login-country-flag" :country="country" \/>/)
   // The flag follows the same reactive value as the selector (the remembered country, or ?country=), so it needs no extra step to appear.
-  assert.match(login, /const country = ref\(\['usa', 'ecuador'\]\.includes\(route\.query\.country\) \? route\.query\.country : session\.country\)/)
+  assert.match(login, /const country = ref\(COUNTRIES\.includes\(route\.query\.country\) \? route\.query\.country : session\.country\)/)
   assert.doesNotMatch(row[0], /v-if|onMounted|nextTick/)
 })
 
@@ -104,6 +104,7 @@ test('a browser with no saved choice starts in the United States, in English; a 
   assert.equal(initialCountry(storage(null)), 'usa')
   assert.equal(initialCountry(storage('usa')), 'usa')
   assert.equal(initialCountry(storage('ecuador')), 'ecuador')
+  assert.equal(initialCountry(storage('canada')), 'canada')
   assert.equal(initialCountry(storage('brasil')), 'usa')
   assert.equal(initialCountry({ getItem() { throw new Error('blocked') } }), 'usa')
   assert.equal(initialCountry(), 'usa') // Node has no localStorage: it falls back to the United States

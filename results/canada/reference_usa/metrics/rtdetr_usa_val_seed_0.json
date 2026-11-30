@@ -1,0 +1,29 @@
+{
+  "country": "usa",
+  "detector": "RT-DETRv2-S",
+  "inference_runtime": "OpenVINO Runtime",
+  "checkpoint": "/content/rtdetrv2_usa_runs/seed_0/openvino/openvino_model.xml",
+  "source_categories": 1,
+  "evaluated_classes": [
+    "license_plate"
+  ],
+  "split": "val",
+  "images": 534,
+  "imagenes": 534,
+  "plates": 581,
+  "placas": 581,
+  "predictions": 30187,
+  "threshold_for_ap": 0.001,
+  "map50_95": 0.8269164522349515,
+  "map50": 0.9866850227965243,
+  "map75": 0.9527356503947875,
+  "precision": 0.9866850227965243,
+  "recall": 1.0,
+  "f1": 0.9932978921919222,
+  "map50_95_small": 0.6939258741878801,
+  "map50_95_medium": 0.8712593464896613,
+  "map50_95_large": 0.8765205091937766,
+  "map50_95_pequenas": 0.6939258741878801,
+  "map50_95_medianas": 0.8712593464896613,
+  "map50_95_grandes": 0.8765205091937766
+}

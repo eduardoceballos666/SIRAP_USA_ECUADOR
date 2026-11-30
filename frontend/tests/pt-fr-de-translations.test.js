@@ -6,7 +6,7 @@ import { language, messages, setLanguage, t } from '../src/i18n.js'
 const sameAsEnglish = {
   pt: ['Estados Unidos', 'usa'],
   fr: [
-    'Estados Unidos', 'usa', 'Módulos', 'Administración', 'imágenes,', 'imágenes', 'Imágenes', 'Imagen', 'IMAGEN',
+    'Canadá', 'Estados Unidos', 'usa', 'Módulos', 'Administración', 'imágenes,', 'imágenes', 'Imágenes', 'Imagen', 'IMAGEN',
     'Acción', 'Acciones', 'accion', 'ACTIVA', 'INACTIVA', 'activa', 'Fuente', 'fuente', 'tipo',
   ],
   de: ['Estados Unidos', 'usa', 'Administrador', 'ADMINISTRADOR', 'ecuador', ', en'],

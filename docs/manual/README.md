@@ -30,3 +30,11 @@ python docs/manual/build_manual.py en       # only English
 
 The text lives in `manual_content.py` (chapters 1–6) and `manual_content2.py` (chapters 7–15 and appendices) as *(English, Spanish)* pairs, so both manuals stay aligned. `build_manual.py` renders HTML with Chromium and numbers the table of contents from the printed PDF.
 Retake screenshots after a UI change and overwrite the files in `screenshots/<lang>/` before rebuilding.
+
+[Guía de operación del perfil canadiense](../canada_app_integration.md).
+
+## Capturas del perfil canadiense · Canadian screenshots
+
+Las capturas 30–36 de Canadá en [español](screenshots/es/) e [inglés](screenshots/en/) muestran el login, el reconocimiento con Ontario, el primer cuadro, la confirmación con dos cuadros, el historial, el dashboard y el registro local. Se tomaron con la interfaz y la API en una instalación temporal. La matrícula DEMO123 está dibujada y las lecturas del detector están simuladas. La confirmación de cuadros, la consulta local y el filtrado por país se ejecutaron con el código de la aplicación.
+
+[Canadian login](screenshots/en/30_login_canada.png) · [Two-frame confirmation](screenshots/en/33_canada_confirmed.png) · [Canadian vehicle details](screenshots/en/36_canada_vehicle_details.png)

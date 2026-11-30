@@ -19,7 +19,7 @@ const pages = [
 const selectedCountry = () => useAuthStore().user?.country || useSessionStore().country
 const routes = [
   { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { public: true, title: 'Iniciar sesión' } },
-  { path: '/:country(usa|ecuador)', children: [
+  { path: '/:country(usa|ecuador|canada)', children: [
     { path: '', redirect: (to) => ({ name: 'recognition', params: { country: to.params.country } }) }, ...pages,
   ] },
   ...pages.map((page) => ({ path: '/' + page.path, redirect: () => ({ name: page.name, params: { country: selectedCountry() } }) })),

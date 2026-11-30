@@ -7,8 +7,9 @@ let nextFlagId = 0
 // flag is a plain still picture (the control strip). The United States flag is drawn as inline SVG; Ecuador's is the
 // official artwork, as an image that ships with the app (so it needs no network), cut into strips when it waves.
 import { computed } from 'vue'
+import canadaFlagUrl from '@/assets/flags/canada.svg'
 import ecuadorFlagUrl from '@/assets/flags/ecuador.webp'
-import { FLAG_COLORS as C, FLAG_SIZES, USA_FLAG, USA_STAR_RADIUS, starPoints, usaStarCenters, waveStrips } from '@/lib/flags'
+import { FLAG_COLORS as C, flagSize, USA_FLAG, USA_STAR_RADIUS, starPoints, usaStarCenters, waveStrips } from '@/lib/flags'
 
 const props = defineProps({
   country: { type: String, required: true },
@@ -18,8 +19,8 @@ const props = defineProps({
 
 const uid = `flag${(nextFlagId += 1)}`
 const isEcuador = computed(() => props.country === 'ecuador')
-const size = computed(() => FLAG_SIZES[isEcuador.value ? 'ecuador' : 'usa'])
-const label = computed(() => (isEcuador.value ? 'Bandera de Ecuador' : 'Bandera de Estados Unidos de América'))
+const size = computed(() => flagSize(props.country))
+const label = computed(() => (props.country === 'canada' ? 'Bandera de Canadá' : isEcuador.value ? 'Bandera de Ecuador' : 'Bandera de Estados Unidos de América'))
 const viewBox = computed(() => {
   const { width, height } = size.value
   return props.waving ? `-1 -10 ${width + 2} ${height + 20}` : `0 0 ${width} ${height}`
@@ -44,6 +45,7 @@ const waves = computed(() => waveStrips(props.strips, size.value.width))
           <!-- The official flag with its coat of arms (a bitmap of the public-domain artwork, see THIRD_PARTY_NOTICES.md), over the three bands, which show until it loads. -->
           <image :href="ecuadorFlagUrl" width="150" height="100" preserveAspectRatio="none" />
         </template>
+        <image v-else-if="props.country === 'canada'" :href="canadaFlagUrl" width="200" height="100" />
         <template v-else>
           <rect :width="USA_FLAG.width" :height="USA_FLAG.height" :fill="C.white" />
           <rect v-for="y in redStripes" :key="y" :y="y" :width="USA_FLAG.width" :height="stripeHeight" :fill="C.usaRed" />

@@ -68,3 +68,5 @@ Las herramientas de compilación (Vite, Tailwind CSS, `lightningcss` [MPL-2.0]) 
 ## Fuentes tipográficas de los manuales
 
 Los PDF de `docs/manual/` se generan con las fuentes Inter (SIL Open Font License 1.1) y DejaVu Sans Mono (licencia libre de Bitstream Vera/DejaVu). Ambas permiten incrustarse en documentos.
+
+The Canadian flag in `frontend/src/assets/flags/canada.svg` is the national flag artwork distributed by [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Flag_of_Canada.svg).

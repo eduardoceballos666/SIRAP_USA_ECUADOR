@@ -7,7 +7,7 @@
 [![Backend](https://img.shields.io/badge/Backend-FastAPI-009688)](api/)
 [![License](https://img.shields.io/badge/License-Apache--2.0-green)](LICENSE)
 
-**SIRAP** — *Sistema de Detección y Reconocimiento Automático de Placas* — **Automatic License Plate Detection and Recognition System** for vehicle access control, with an **Ecuador** profile and a **United States** profile in the same web application.
+**SIRAP** — *Sistema de Detección y Reconocimiento Automático de Placas* — **Automatic License Plate Detection and Recognition System** for vehicle access control, with **Ecuador**, **United States** and **Canada** profiles in the same web application.
 
 🌐 **Language / Idioma:** [English](#english) · [Español](#español)
 
@@ -28,6 +28,10 @@
 
 [What SIRAP is](#what-sirap-is) · [Ecuador and United States at a glance](#ecuador-and-united-states-at-a-glance) · [What the application does](#what-the-application-does) · [How an access decision is made](#how-an-access-decision-is-made) · [Roles and screens](#roles-and-screens) · [Architecture](#architecture) · [Detector and OCR](#detector-and-ocr) · [Configuration](#configuration) · [Run it locally](#run-it-locally) · [Docker, Hugging Face and CI](#docker-hugging-face-and-ci) · [Data, security and privacy](#data-security-and-privacy) · [API overview](#api-overview) · [Training, evaluation and notebooks](#training-evaluation-and-notebooks) · [Results and limitations](#results-and-limitations) · [Documentation](#documentation) · [Authors and license](#authors-and-license)
 
+## Canada
+
+Select **Canada** at login to use the Canadian registry, recognition, access lists, dashboard and history. Records use the issuing province or territory and serial, for example `CA:ON:DEMO123`. The profile starts with the USA-trained seed-2 detector and global OCR. Canadian validation is pending and automatic opening is disabled. [Integration guide](docs/canada_app_integration.md) · [Canadian notebook](notebooks/canada/) · [Data](datasets/canada/).
+
 ## What SIRAP is
 
 SIRAP helps a vehicle checkpoint (*garita*) identify license plates in photos, video frames or camera images, compare them with access lists and keep an auditable record of every decision. A **recognized plate is never an authorization**: the application checks the current allowlist and restricted list, shows the result, and the **operator** decides. **The barrier never opens by itself**; the default barrier is simulated.
@@ -38,7 +42,7 @@ SIRAP helps a vehicle checkpoint (*garita*) identify license plates in photos, v
 </p>
 <p align="center"><em>Left: Ecuador, an authorized plate. Right: United States, the state and serial confirmed in two frames. Screenshots come from a test installation with sample photographs and fictitious demo data.</em></p>
 
-The login screen asks for the **country** and the **interface language**. The country is bound to the session token and to recognition, registry, lists and history, so each profile keeps its own data. Both profiles share the same screens, the same plate detector and the same OCR engine; they differ in how a plate is interpreted and in the rules for opening.
+The login screen asks for the **country** and the **interface language**. The country is bound to the session token and to recognition, registry, lists and history, so each profile keeps its own data. All three profiles share the same screens, the same plate detector and the same OCR engine; they differ in how a plate is interpreted and in the rules for opening.
 
 ## Ecuador and United States at a glance
 
@@ -133,7 +137,7 @@ A current restriction always prevails over an allowlist entry. The server saves 
 | **Supervisor** (`SUPERVISOR`) | Operator menu + Administration (read-only) | Everything above + **CSV export** of the history |
 | **Administrator** (`ADMINISTRADOR`) | All screens | Everything above + create/update vehicles, lists, checkpoints and users, and generate/delete demo data |
 
-Routes: `/login`, `/ecuador/…` and `/usa/…` with `reconocimiento`, `historial`, `dashboard`, `administracion` and `modelo`. Authentication uses a signed JWT (HS256, 12 hours by default) that carries the role, country and language.
+Routes: `/login`, `/ecuador/…`, `/usa/…` and `/canada/…` with `reconocimiento`, `historial`, `dashboard`, `administracion` and `modelo`. Authentication uses a signed JWT (HS256, 12 hours by default) that carries the role, country and language.
 
 ## Architecture
 
@@ -154,7 +158,7 @@ The container serves the built frontend (`frontend/dist`) and the API from the s
 ## Detector and OCR
 
 - **Detector:** RT-DETRv2-S (ResNet-18vd) exported to **OpenVINO IR** and run with OpenVINO Runtime on CPU, input 640 × 640, minimum confidence **0.70**. It derives from the plate checkpoint [`merve/license-plates-rtdetrv2`](https://huggingface.co/merve/license-plates-rtdetrv2) (base [`PekingU/rtdetr_v2_r18vd`](https://huggingface.co/PekingU/rtdetr_v2_r18vd)).
-- **One checkpoint for both countries:** the **seed-2** detector fine-tuned for the United States. Its weights are in a private Hugging Face model repository and are pinned by commit and SHA-256 in [`models/usa/selected_checkpoint.json`](models/usa/selected_checkpoint.json); the files are verified before the app starts and before each deployment. There are no separate Ecuadorian weights.
+- **One checkpoint for all three profiles:** the **seed-2** detector fine-tuned for the United States. Its weights are in a private Hugging Face model repository and are pinned by commit and SHA-256 in [`models/usa/selected_checkpoint.json`](models/usa/selected_checkpoint.json); the files are verified before the app starts and before each deployment. There are no separate Ecuadorian weights.
 - **OCR:** [`fast-plate-ocr`](https://github.com/ankandrew/fast-plate-ocr), model `cct-s-v2-global-model` (ONNX, CPU). A reading is accepted automatically only when the **lowest per-character probability is ≥ 0.94**.
 - **State reader (US):** Tesseract over header and footer bands of the plate crop; abstains instead of guessing when the name is stylized or unreadable.
 
@@ -257,7 +261,7 @@ python -m src.evaluate detector --country ecuador --data-dir /path/to/coco-datas
 
 | Document | Content |
 |---|---|
-| [**User manual (EN)**](docs/manual/SIRAP_Manual_EN.pdf) · [**Manual de usuario (ES)**](docs/manual/SIRAP_Manual_ES.pdf) | Every screen for both profiles, with screenshots (41 pages each) |
+| [**User manual (EN)**](docs/manual/SIRAP_Manual_EN.pdf) · [**Manual de usuario (ES)**](docs/manual/SIRAP_Manual_ES.pdf) | Ecuador and USA screens, with screenshots (41 pages each) |
 | [`docs/manual/`](docs/manual/) | Source of the manuals and how to rebuild them: `python docs/manual/build_manual.py` (needs `playwright` + Chromium and `pypdf`) |
 | [`docs/README.md`](docs/README.md) | Index of the documentation folder |
 | [`docs/arquitectura.md`](docs/arquitectura.md) | Architecture |
@@ -281,6 +285,10 @@ The original code is distributed under the [Apache License 2.0](LICENSE) (see [N
 
 # Español
 
+## Canadá
+
+Elige **Canadá** al iniciar sesión para acceder al reconocimiento, las listas, la administración, el historial y el dashboard del país. La identidad combina provincia o territorio y matrícula. Canadá usa el registro local, el detector semilla 2 entrenado en USA y el OCR global. La apertura automática está desactivada y la validación con placas canadienses está pendiente. [Guía del perfil](docs/canada_app_integration.md) · [Notebook](notebooks/canada/) · [Datos](datasets/canada/).
+
 ## Contenido
 
 [Qué es SIRAP](#qué-es-sirap) · [Ecuador y Estados Unidos de un vistazo](#ecuador-y-estados-unidos-de-un-vistazo) · [Qué hace la aplicación](#qué-hace-la-aplicación) · [Cómo se decide un acceso](#cómo-se-decide-un-acceso) · [Roles y pantallas](#roles-y-pantallas) · [Arquitectura](#arquitectura) · [Detector y OCR](#detector-y-ocr) · [Configuración](#configuración) · [Ejecución local](#ejecución-local) · [Docker, Hugging Face y CI](#docker-hugging-face-y-ci) · [Datos, seguridad y privacidad](#datos-seguridad-y-privacidad) · [Resumen de la API](#resumen-de-la-api) · [Entrenamiento, evaluación y notebooks](#entrenamiento-evaluación-y-notebooks) · [Resultados y limitaciones](#resultados-y-limitaciones) · [Documentación](#documentación) · [Autores y licencia](#autores-y-licencia)
@@ -295,7 +303,7 @@ SIRAP ayuda a una garita vehicular a identificar placas en fotos, fotogramas de 
 </p>
 <p align="center"><em>Izquierda: Ecuador, placa autorizada. Derecha: Estados Unidos, estado y matrícula confirmados en dos cuadros. Las capturas provienen de una instalación de prueba con fotografías de ejemplo y datos de demostración ficticios.</em></p>
 
-Al iniciar sesión se elige el **país** y el **idioma de la interfaz**. El país queda ligado al token de sesión y al reconocimiento, el registro, las listas y el historial, de modo que cada perfil conserva sus propios datos. Ambos perfiles comparten las mismas pantallas, el mismo detector de placas y el mismo motor OCR; difieren en cómo se interpreta la placa y en las reglas de apertura.
+Al iniciar sesión se elige el **país** y el **idioma de la interfaz**. El país queda ligado al token de sesión y al reconocimiento, el registro, las listas y el historial, de modo que cada perfil conserva sus propios datos. Los tres perfiles comparten las mismas pantallas, el mismo detector de placas y el mismo motor OCR; difieren en cómo se interpreta la placa y en las reglas de apertura.
 
 ## Ecuador y Estados Unidos de un vistazo
 
@@ -390,7 +398,7 @@ Una restricción vigente prevalece siempre sobre una entrada de la lista blanca.
 | **Supervisor** (`SUPERVISOR`) | Menú del operador + Administración (solo lectura) | Todo lo anterior + **exportación CSV** del historial |
 | **Administrador** (`ADMINISTRADOR`) | Todas las pantallas | Todo lo anterior + crear/actualizar vehículos, listas, garitas y usuarios, y generar/borrar datos de demostración |
 
-Rutas: `/login`, `/ecuador/…` y `/usa/…` con `reconocimiento`, `historial`, `dashboard`, `administracion` y `modelo`. La autenticación usa un JWT firmado (HS256, 12 horas por defecto) que lleva el rol, el país y el idioma.
+Rutas: `/login`, `/ecuador/…`, `/usa/…` y `/canada/…` con `reconocimiento`, `historial`, `dashboard`, `administracion` y `modelo`. La autenticación usa un JWT firmado (HS256, 12 horas por defecto) que lleva el rol, el país y el idioma.
 
 ## Arquitectura
 

@@ -138,7 +138,7 @@ class CsvStore:
         row=d.sort_values("_rank").iloc[0].drop(labels=["_rank"]).to_dict()
         return {k:(v if v!="" else None) for k,v in row.items()}
     def registered_plates(self):
-        return [plate for plate in self._read('vehiculos').placa.tolist() if not plate.startswith('US:')]
+        return [plate for plate in self._read('vehiculos').placa.tolist() if ':' not in plate]
     def log_operation(self,*,garita,operador,tipo_movimiento,resultado,accion,placa_leida=None,placa_final=None,confianza_ocr=None,lista=None,motivo=None,origen="DETECCION",tiempo_ms=None,fecha_hora=None,operacion_id=None,estado_barrera="NO_APLICA",
                       country='ecuador',jurisdiction=None,identity_key=None,evidence_id=None,evidence_json=None,det_confidence=None,model_seed=None,
                       operador_usuario=None,barrera_simulada=None):
@@ -303,7 +303,9 @@ class CsvStore:
         rng=random.Random(seed)
         plates=[key for key in self._read('vehiculos').placa.tolist()
                 if identity_from_key(key).country==country]
-        plates=plates or (['US:CA:DEMO123','US:NY:DEMO456'] if country=='usa' else ['GBA-1234','GBO-0429'])
+        defaults = {'ecuador': ['GBA-1234', 'GBO-0429'], 'usa': ['US:CA:DEMO123', 'US:NY:DEMO456'],
+                    'canada': ['CA:ON:DEMO123', 'CA:QC:DEMO456']}
+        plates = plates or defaults[country]
         gates=self.garitas() or ['Garita 1']
         for _ in range(int(n)):
             plate=rng.choice(plates); result,action=rng.choice([("AUTORIZADO","APERTURA_AUTOMATICA"),("DENEGADO","RECHAZO"),("NO_REGISTRADO","RECHAZO")])

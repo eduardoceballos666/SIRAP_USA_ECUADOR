@@ -29,7 +29,10 @@ INCLUDE = [
     "docs", "notebooks", "models/README.md",
     "datasets/usa/README.md", "datasets/usa/detection_coco/README.md",
     "datasets/usa/detection_coco/annotations_template.csv", "scripts/usa_annotations_to_coco.py",
-    "models/usa/selected_checkpoint.json",
+    "models/usa/selected_checkpoint.json", "models/canada/selected_checkpoint.json",
+    "datasets/canada/README.md", "datasets/canada/detection_coco/README.md",
+    "datasets/canada/detection_coco/annotations_template.csv", "scripts/canada_annotations_to_coco.py",
+    "results/canada/metrics",
 ]
 IGNORE = shutil.ignore_patterns("node_modules", "dist", "__pycache__", "*.pyc", ".ipynb_checkpoints")
 
@@ -78,6 +81,11 @@ def main() -> None:
             ) from exc
     # Verify access and exact model identity before changing the live Space.
     selection=json.loads((ROOT/'models/usa/selected_checkpoint.json').read_text())
+    canada = json.loads((ROOT / "models/canada/selected_checkpoint.json").read_text())
+    shared_fields = ("artifact_repository", "artifact_revision", "seed", "metadata_sha256",
+                     "detector_sha256", "ocr_sha256", "detector_threshold", "ocr_threshold")
+    if canada["country"] != "canada" or any(canada[key] != selection[key] for key in shared_fields):
+        raise RuntimeError("El manifiesto canadiense no corresponde al modelo compartido.")
     artifact_repo=selection['artifact_repository']
     artifact_revision=selection['artifact_revision']
     expected=dict(selection['detector_sha256'],**selection['metadata_sha256'])

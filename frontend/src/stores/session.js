@@ -19,7 +19,7 @@ function initialTheme() {
 export const useSessionStore = defineStore('session', {
   state: () => ({
     system: null,
-    country: initialCountry(), // EE. UU. por defecto; Ecuador solo si ya se eligió en este navegador
+    country: initialCountry(), // EE. UU. por defecto; se recuerda la última selección en este navegador
     garita: null,
     movimiento: 'ENTRADA',
     toasts: [],

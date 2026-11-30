@@ -12,6 +12,7 @@ from fastapi.responses import Response
 from api.jsonsafe import plain
 from api.deps import current_user, get_barrier, get_store, get_pipeline, get_config, require_roles, thresholds, profile_country
 from api.schemas import Country
+from src.countries import COUNTRY_NAMES
 from src.utils import load_json, now_local
 
 router = APIRouter(prefix="/api", tags=["Dashboard, Historial y Modelo"])
@@ -24,10 +25,10 @@ def _runtime_info(country):
     name=cfg['ocr'].get('model',cfg['ocr'].get('modelo','cct-s-v2-global-model'))
     info={'country':country,'detector':f'RT-DETRv2-S · OpenVINO · {country}',
           'detector_es_modelo':False,'ocr':name,'model_ready':False,
-          'model_seed':2,'model_training_country':'usa','country_validation_pending':country=='ecuador',
+          'model_seed':2,'model_training_country':'usa','country_validation_pending':country!='usa',
           'automatic_access_enabled':cfg.get('automatic_access',{}).get('enabled',True)}
     try:
-        pipeline=get_pipeline('usa') if country=='usa' else get_pipeline()
+        pipeline=get_pipeline() if country=='ecuador' else get_pipeline(country)
     except (ValueError,FileNotFoundError,RuntimeError,ImportError):
         info['model_message']='El modelo seleccionado no está disponible; puede verificar la placa manualmente.'
         return info
@@ -53,7 +54,7 @@ def system(country: Optional[Country]=None, user: dict = Depends(current_user)) 
     return {**_runtime_info(country),"base_datos": db.engine,
             "barrera": "simulada" if getattr(barrier, "simulated", True) else "conectada",
             "umbral_ocr": ocr_threshold, "umbral_detector": det_threshold, "garitas": db.garitas(),
-            "countries":[{'code':'ecuador','name':'Ecuador'},{'code':'usa','name':'USA'}]}
+            "countries":[{'code': code, 'name': name} for code, name in COUNTRY_NAMES.items()]}
 
 
 @router.get("/operations", summary="Historial filtrado")
@@ -113,10 +114,11 @@ def dashboard(days: int = Query(7, ge=1, le=365), include_demo: bool = True,
 @router.get("/model/info", summary="Métricas y descripción del modelo")
 def model_info(country: Optional[Country]=None, user: dict = Depends(current_user)) -> dict[str, Any]:
     country=profile_country(user,country)
-    if country=='usa':
-        return {**_runtime_info('usa'),'metricas':{'detector_test':None,
-            'development':load_json('results/metrics/usa_runtime_development.json')},
-            'umbral_ocr':.94,'umbral_detector':.70}
+    if country != 'ecuador':
+        development = load_json('results/metrics/usa_runtime_development.json') if country == 'usa' else None
+        ocr, detector, _ = thresholds(country)
+        return {**_runtime_info(country), 'metricas': {'detector_test': None, 'development': development},
+                'umbral_ocr': ocr, 'umbral_detector': detector}
     # Historical Ecuador reports describe other weights, not the current shared seed 2.
     metrics = dict.fromkeys(('detector_test','ocr_savh','e2e','velocidad','entrenamiento',
                              'umbrales','ocr_afinamiento','regla_decision_savh','optimizacion_resumen'))

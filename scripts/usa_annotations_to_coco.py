@@ -66,6 +66,7 @@ def convert_annotations(
     output_dir: str | Path,
     *,
     verify_hashes: bool = True,
+    country_name: str = "USA",
 ) -> dict[str, dict[str, int]]:
     """Validate labels, copy images, and write train/valid/test COCO JSON files."""
     image_root = Path(images_dir).expanduser().resolve()
@@ -222,7 +223,7 @@ def convert_annotations(
 
         payload = {
             "info": {
-                "description": "SIRAP USA full-scene license-plate detection",
+                "description": f"SIRAP {country_name} full-scene license-plate detection",
                 "format": "COCO Detection",
             },
             "licenses": [],
@@ -244,7 +245,7 @@ def convert_annotations(
         }
 
     manifest = {
-        "dataset": "SIRAP USA license-plate detection",
+        "dataset": f"SIRAP {country_name} license-plate detection",
         "format": "COCO Detection",
         "category": "license_plate",
         "coordinate_format": "pixel xywh",
@@ -258,12 +259,12 @@ def convert_annotations(
     return summary
 
 
-def main() -> None:
+def main(country_name: str = "USA") -> None:
     parser = argparse.ArgumentParser(
-        description="Valida anotaciones de escenas USA y genera COCO train/valid/test."
+        description=f"Valida anotaciones de escenas de {country_name} y genera COCO train/valid/test."
     )
     parser.add_argument("--images-dir", required=True, help="Carpeta con escenas completas.")
-    parser.add_argument("--annotations-csv", required=True, help="CSV basado en la plantilla COCO USA.")
+    parser.add_argument("--annotations-csv", required=True, help="CSV basado en la plantilla COCO.")
     parser.add_argument("--output-dir", required=True, help="Raíz para train, valid y test.")
     parser.add_argument(
         "--skip-hash-check",
@@ -276,6 +277,7 @@ def main() -> None:
         args.annotations_csv,
         args.output_dir,
         verify_hashes=not args.skip_hash_check,
+        country_name=country_name,
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))
 

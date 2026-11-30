@@ -30,3 +30,5 @@ El **OCR** es `cct-s-v2-global-model` de `fast-plate-ocr` (ONNX Runtime), con lo
 Un candidato nuevo (de [notebooks/usa](../notebooks/usa/) o `src/train.py`) **nunca** sustituye al vigente por sí solo. Para adoptarlo hay que publicarlo en el repositorio privado, evaluarlo por separado y actualizar `usa/selected_checkpoint.json` (commit y huellas) en un cambio explícito. El procedimiento y los resultados de validación están en [docs/optimizacion.md](../docs/optimizacion.md); la arquitectura, en [docs/arquitectura.md](../docs/arquitectura.md).
 
 Las licencias del código, del checkpoint base y de los datos son independientes: consulte [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
+
+[Manifiesto canadiense y procedencia de los pesos compartidos](canada/).

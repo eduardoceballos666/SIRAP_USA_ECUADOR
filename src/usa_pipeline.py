@@ -12,6 +12,7 @@ import re
 
 from src.data_processing import clean_text, crop_with_margin, normalize_plate, DEFAULT_PATTERNS
 from src.model import PlateDetector, PlateReader, Recognition
+from src.countries import COUNTRY_NAMES
 from src.plate_identity import normalize_identity
 from src.usa_jurisdiction import read_usa_jurisdiction
 from src.utils import ROOT_DIR, resolve_path
@@ -92,9 +93,15 @@ class USAPipeline:
         self._lock=threading.RLock()
 
     def for_country(self,country,patterns=None):
-        if country not in ('ecuador','usa'):
+        if country not in COUNTRY_NAMES:
             raise ValueError('País inválido.')
-        adapted=type(self)(self.detector,self.reader,self.state_reader,self.margin,country,patterns)
+        reader = self.state_reader
+        if country == 'canada':
+            from src.canada_jurisdiction import read_canada_jurisdiction
+            reader = read_canada_jurisdiction
+        elif self.country == 'canada':
+            reader = read_usa_jurisdiction
+        adapted=type(self)(self.detector,self.reader,reader,self.margin,country,patterns)
         adapted._lock=self._lock
         return adapted
 
@@ -150,13 +157,13 @@ class USAPipeline:
                 identity=None
                 if jurisdiction and serial:
                     try:
-                        identity=normalize_identity(serial,'usa',jurisdiction)
+                        identity=normalize_identity(serial,self.country,jurisdiction)
                     except ValueError:
                         pass
                 readings.append(Recognition(
                     plate=serial or None,plate_raw=raw,ocr_confidence=minimum,ocr_mean_confidence=mean,
                     det_confidence=detection.confidence,box=detection.box,crop=crop,
-                    detector=self.detector.name,candidates=len(detections),country='usa',
+                    detector=self.detector.name,candidates=len(detections),country=self.country,
                     jurisdiction=jurisdiction,jurisdiction_name=state.get('jurisdiction_name',''),
                     jurisdiction_status=state.get('jurisdiction_status','state_not_read'),
                     identity_key=identity.key if identity else None,
@@ -165,7 +172,7 @@ class USAPipeline:
             timings={'detector':(detected_at-start)*1000,'total':(time.perf_counter()-start)*1000}
             if not readings:
                 readings=[Recognition(None,detector=self.detector.name,country=self.country,
-                    jurisdiction_status='state_not_read' if self.country=='usa' else 'not_applicable')]
+                    jurisdiction_status='state_not_read' if self.country!='ecuador' else 'not_applicable')]
             for reading in readings:
                 reading.timings_ms=dict(timings)
             return readings

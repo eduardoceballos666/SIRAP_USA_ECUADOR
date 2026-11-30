@@ -10,7 +10,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # 2) Runtime: recupera la semilla 2 privada al iniciar usando un secreto del Space.
-# El mismo detector sirve a los dos países; no se exporta un modelo alternativo.
+# El mismo detector sirve a los tres perfiles; no se exporta un modelo alternativo.
 FROM python:3.11-slim AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 tesseract-ocr tesseract-ocr-eng \
