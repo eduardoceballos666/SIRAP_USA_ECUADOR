@@ -10,6 +10,7 @@ import shutil
 import csv
 import io
 import shlex
+import unicodedata
 import subprocess
 from difflib import SequenceMatcher
 from collections import defaultdict
@@ -198,7 +199,7 @@ def _observe(views):
             continue
         words=[];confidences=[]
         for token,conf in zip(data['text'],data['conf']):
-            word=normalize_ocr_word(token)
+            word=normalize_ocr_word(unicodedata.normalize('NFKD', token))
             try:
                 confidence=float(conf)
             except (TypeError,ValueError):
@@ -209,6 +210,9 @@ def _observe(views):
     return observations
 
 def read_usa_jurisdiction(crop_rgb):
+    return read_printed_jurisdiction(crop_rgb, select_evidence)
+
+def read_printed_jurisdiction(crop_rgb, select):
     """Read all views with a bounded OCR timeout. No system installs at inference time."""
     if not shutil.which('tesseract'):
         raise RuntimeError('Install the tesseract-ocr executable before running state OCR.')
@@ -236,14 +240,14 @@ def read_usa_jurisdiction(crop_rgb):
             for psm in (7,11):
                 views.append((f'header_{band_index}_{kind}_psm{psm}',view,psm,''))
     observations=_observe(views)
-    selected,status=select_evidence(observations)
+    selected,status=select(observations)
     if selected is None and status=='state_not_read':
         # Many plates print the state at the bottom, below the serial. These views run only when the first
         # pass read nothing, so plates that are already read keep their latency.
         observations+=_observe([(f'footer_{band_index}_{kind}_psm{psm}',_band_view(gray,top,bottom,kind),psm,'')
                                 for band_index,(top,bottom) in enumerate(FOOTER_BANDS)
                                 for kind in ('gray','otsu') for psm in (7,11)])
-        selected,status=select_evidence(observations)
+        selected,status=select(observations)
     result=dict(empty,jurisdiction_status=status,jurisdiction_evidence=observations,
                 jurisdiction_raw_ocr=' | '.join(f"{v['view']}: {v['text']}" for v in observations if v['text']))
     if selected:

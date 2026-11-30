@@ -6,6 +6,7 @@ import SirapLogo from '@/components/SirapLogo.vue'
 import ToastStack from '@/components/ToastStack.vue'
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
+import { COUNTRIES } from '@/lib/defaultCountry'
 import { language, localeTag, t } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useSessionStore } from '@/stores/session'
@@ -38,8 +39,7 @@ function logout() {
   auth.logout()
   router.push({ name: 'login' })
 }
-function switchCountry() {
-  const country = session.country === 'usa' ? 'ecuador' : 'usa'
+function switchCountry(country) {
   auth.logout()
   router.push({ name: 'login', query: { country } })
 }
@@ -53,7 +53,9 @@ function switchCountry() {
     <aside class="app-topbar" :aria-label='$t("Navegación principal")'>
       <RouterLink :to="{ name: 'recognition', params: { country: session.country } }" class="sidebar-brand" :aria-label='$t("SIRAP_USA_ECUADOR_HF: reconocimiento")'><SirapLogo /></RouterLink>
       <LanguageSwitcher />
-      <button class="country-profile-button" :title="$t('Cambiar país')" @click="switchCountry">{{ $t(session.country) }}</button>
+      <select class="country-profile-button" :aria-label="$t('Cambiar país')" :value="session.country" @change="switchCountry($event.target.value)">
+        <option v-for="country in COUNTRIES" :key="country" :value="country">{{ $t(country) }}</option>
+      </select>
       <nav class="top-navigation" :aria-label='$t("Módulos")'>
         <RouterLink v-for="i in items" :key="i.name" :to="i.to" active-class="selected"><AppIcon :name="i.icon" :size="19" /><span>{{ $t(i.label) }}</span></RouterLink>
       </nav>

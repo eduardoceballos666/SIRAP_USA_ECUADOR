@@ -150,9 +150,12 @@ def publish_artifacts(repo_root: str | Path, paths: list[str], message: str,
 
 def publish_detector_ir(repo_root: str | Path, country: str) -> list[str]:
     """Publica solo el IR por país; el Space recibe el commit desde GitHub Actions."""
-    if country not in {"ecuador", "usa"}:
-        raise ValueError("country debe ser 'ecuador' o 'usa'.")
-    relative = Path("models") / country / "detector" / "rtdetrv2_s" / "openvino"
+    if country not in {"ecuador", "usa", "canada"}:
+        raise ValueError("country debe ser 'ecuador', 'usa' o 'canada'.")
+    detector = Path("models") / country / "detector"
+    if country == "canada":
+        detector = detector / "candidates"
+    relative = detector / "rtdetrv2_s" / "openvino"
     root = Path(repo_root).resolve()
     model_dir = root / relative
     required = ("openvino_model.xml", "openvino_model.bin", "sirap_openvino.json", "sirap_training.json")

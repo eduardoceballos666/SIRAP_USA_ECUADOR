@@ -10,7 +10,7 @@ import { ACTION, RESULT, TONE_PILL, pct } from '@/lib/format'
 import { useSessionStore } from '@/stores/session'
 import { useAuthStore } from '@/stores/auth'
 import { localeTag } from '@/i18n'
-import { US_STATES, profilePayload, automaticUSAReadingAllowed, usaLookupInputs } from '@/lib/plateIdentity'
+import { jurisdictions, jurisdictionLabel, profilePayload, automaticRegionalReadingAllowed, usaLookupInputs } from '@/lib/plateIdentity'
 import { jdPowerReportUrl, usaLookupStatus, usaVehicleDetails } from '@/lib/vehicleDetails'
 import { readPendingOperation, startPendingOperation, clearPendingOperation,
   recoverPendingOperation, cancelUnacceptedOperation, operationIsSettled } from '@/lib/operationRecovery'
@@ -58,7 +58,7 @@ const alternatives = ref([])
 const captureSession = ref(crypto.randomUUID())
 const currentFrameId = ref(crypto.randomUUID())
 const recognitionConfirmed = computed(() => Boolean(recognition.value &&
-  (session.country !== 'usa' || recognition.value.temporal_confirmed)))
+  (!jurisdictions(session.country) || recognition.value.temporal_confirmed)))
 const origin = ref('DETECCION')
 const busy = ref(false)
 const done = ref(false) // ya se registró esta lectura
@@ -475,7 +475,7 @@ async function recognize() {
     const data = await api('/api/recognize', { method: 'POST', form })
     detection.value = data.recognition
     ocrAttempt.value = { confidence: Number(data.recognition.ocr_confidence) || 0, hasPlate: Boolean(data.recognition.plate) }
-    if (session.country === 'usa') {
+    if (jurisdictions(session.country)) {
       alternatives.value = data.candidates || []
       confirmedFrames.value = Number(data.recognition.confirmation_frames) || 0
       recognition.value = data.recognition
@@ -562,13 +562,16 @@ function processCurrentMedia() {
 
 async function loadVehicleDetails(plate) {
   if (!plate) return
-  if (session.country === 'usa' && !manualJurisdiction.value) {
-    vehicleLookupStatus.value = 'Confirme el estado emisor para consultar el registro local.'
+  if (jurisdictions(session.country) && !manualJurisdiction.value) {
+    vehicleLookupGeneration++
+    vehicleLookup.value = null
+    vehicleLookupStatus.value = session.country === 'canada' ? 'Seleccione provincia o territorio' : 'Confirme el estado emisor para consultar el registro local.'
     return
   }
   const generation = ++vehicleLookupGeneration
   vehicleLookup.value = null
-  vehicleLookupStatus.value = session.country === 'usa' ? 'Consultando J.D. Power y el registro local…' : 'Consultando datos públicos del SRI…'
+  vehicleLookupStatus.value = session.country === 'canada' ? 'Consultando el registro local…'
+    : session.country === 'usa' ? 'Consultando J.D. Power y el registro local…' : 'Consultando datos públicos del SRI…'
   try {
     const started = await api('/api/plates/vehicle-data', {
       method: 'POST',
@@ -581,7 +584,8 @@ async function loadVehicleDetails(plate) {
       if (result.estado === 'completado') {
         vehicleLookup.value = result.vehiculo || null
         const sriOk = result.fuentes?.sri === 'encontrado'
-        vehicleLookupStatus.value = session.country === 'usa' ? usaLookupStatus(result.fuentes?.jdpower) : sriOk
+        vehicleLookupStatus.value = session.country === 'canada' ? 'Consulta al registro local de Canadá completada.'
+          : session.country === 'usa' ? usaLookupStatus(result.fuentes?.jdpower) : sriOk
           ? 'Marca, modelo y año cargados desde el SRI.'
           : 'El SRI no devolvió todos los datos; se muestran los valores locales disponibles.'
         return
@@ -600,6 +604,11 @@ async function loadVehicleDetails(plate) {
 // Si el OCR no leyó el estado y el operador lo elige, la consulta sale ya con lo que muestran las dos casillas
 // (placa y estado), sin esperar a «Verificar». Solo cambios hechos por la persona: lo que lee el OCR ya consulta solo.
 function onStateChosen() {
+  if (session.country === 'canada') {
+    const plate = manualPlate.value || plateShown.value
+    if (!loading.value && !busy.value && plate) void loadVehicleDetails(plate)
+    return
+  }
   const query = usaLookupInputs(session.country, manualPlate.value || plateShown.value, manualJurisdiction.value)
   if (!query || loading.value || busy.value) return
   void loadVehicleDetails(query.plate)
@@ -633,8 +642,8 @@ async function verifyManual() {
 const tone = computed(() => RESULT[decision.value?.resultado]?.tone)
 const plateShown = computed(() => (origin.value === 'MANUAL' ? manualPlate.value : recognition.value?.plate) || '')
 const canOpen = computed(() => decision.value?.permite_apertura && !done.value && !recoveryBlocked.value &&
-  (session.country !== 'usa' || (origin.value === 'DETECCION' &&
-    automaticUSAReadingAllowed(recognition.value, manualPlate.value, manualJurisdiction.value))))
+  (session.country === 'ecuador' || (origin.value === 'DETECCION' &&
+    automaticRegionalReadingAllowed(recognition.value, manualPlate.value, manualJurisdiction.value, session.country))))
 const vehicle = computed(() => decision.value?.vehiculo)
 const vehicleDisplay = computed(() => ({
   marca: vehicleLookup.value?.marca || vehicle.value?.marca || '',
@@ -652,7 +661,8 @@ const detailRows = computed(() => isUSA.value
   ? [['Año y modelo', usaDetails.value.yearModel], ['Color', usaDetails.value.color],
      ['Tipo de carrocería', usaDetails.value.bodyType], ['Estado', usaDetails.value.state]]
   : [['Marca', vehicle.value?.marca], ['Modelo', vehicle.value?.modelo],
-     ['Año', vehicleDisplay.value.anio], ['Cia. de transporte', vehicleDisplay.value.transportista]])
+     ['Año', vehicleDisplay.value.anio], session.country === 'canada'
+       ? ['Provincia o territorio', manualJurisdiction.value] : ['Cia. de transporte', vehicleDisplay.value.transportista]])
 const decisionLabel = computed(() => decision.value?.resultado === 'NO_REGISTRADO' && vehicle.value
   ? 'SIN AUTORIZACIÓN'
   : RESULT[decision.value?.resultado]?.label || 'EN ESPERA')
@@ -905,11 +915,11 @@ onMounted(async () => {
         <section class="card plate-panel" :aria-label="$t('Placa identificada')">
           <div class="section-heading"><h2><AppIcon name="camera" :size="19" /> {{ $t("Placa identificada") }}</h2><span>{{ $t(origin === 'MANUAL' ? 'Manual' : 'OCR') }}</span></div>
           <div class="plate-line"><div class="compact-plate">{{ plateShown || '———-————' }}</div></div>
-          <div v-if="session.country === 'usa'" class="state-reading">
-            <label class="field-label" for="manual-jurisdiction">{{ $t('Estado emisor') }}</label>
+          <div v-if="jurisdictions(session.country)" class="state-reading">
+            <label class="field-label" for="manual-jurisdiction">{{ $t(jurisdictionLabel(session.country)) }}</label>
             <select id="manual-jurisdiction" v-model="manualJurisdiction" class="field" :disabled="busy || loading" @change="onStateChosen">
-              <option value="">{{ $t('Estado desconocido: verificar manualmente') }}</option>
-              <option v-for="(name, code) in US_STATES" :key="code" :value="code">{{ code }} · {{ name }}</option>
+              <option value="">{{ $t(session.country === 'canada' ? 'Seleccione provincia o territorio' : 'Estado desconocido: verificar manualmente') }}</option>
+              <option v-for="(name, code) in jurisdictions(session.country)" :key="code" :value="code">{{ code }} · {{ name }}</option>
             </select>
             <p class="text-sm text-muted">{{ $t('Confirmación en servidor') }}: {{ confirmedFrames }}/2</p>
           </div>
@@ -956,7 +966,8 @@ onMounted(async () => {
             <div><dt>{{ $t("Marca") }}</dt><dd :title="vehicleDisplay.marca">{{ vehicleDisplay.marca || '—' }}</dd></div>
             <div><dt>{{ $t("Modelo") }}</dt><dd :title="vehicleDisplay.modelo">{{ vehicleDisplay.modelo || '—' }}</dd></div>
             <div><dt>{{ $t("Año") }}</dt><dd :title="vehicleDisplay.anio">{{ vehicleDisplay.anio || '—' }}</dd></div>
-            <div class="vehicle-carrier-row"><dt>{{ $t("Cia. de transporte") }}</dt><dd :title="vehicleDisplay.transportista">{{ vehicleDisplay.transportista || '—' }}</dd></div>
+            <div v-if="session.country === 'canada'"><dt>{{ $t('Provincia o territorio') }}</dt><dd>{{ manualJurisdiction || '—' }}</dd></div>
+            <div v-else class="vehicle-carrier-row"><dt>{{ $t("Cia. de transporte") }}</dt><dd :title="vehicleDisplay.transportista">{{ vehicleDisplay.transportista || '—' }}</dd></div>
           </dl>
           <p v-if="vehicleLookupStatus && !isUSA" class="registered-note" role="status" aria-live="polite">{{ $t(vehicleLookupStatus) }}</p>
           <p v-if="done" class="registered-note" role="status">{{ $t("✓ Lectura registrada en el historial.") }}</p>

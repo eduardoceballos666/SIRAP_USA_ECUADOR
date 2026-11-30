@@ -53,8 +53,8 @@ def evaluate_detector(data_dir: str | Path, country: str = "ecuador", split: str
     from src.coco_evaluation import (annotation_file, split_image_path, normalize_coco,
                                      coco_detection_metrics)
 
-    if country not in {"ecuador", "usa"}:
-        raise ValueError("country must be 'ecuador' or 'usa'.")
+    if country not in {"ecuador", "usa", "canada"}:
+        raise ValueError("country must be 'ecuador', 'usa' or 'canada'.")
     if not 0 <= threshold <= 1:
         raise ValueError("The AP confidence floor must be between zero and one.")
     operating_threshold = threshold if operating_threshold is None else operating_threshold
@@ -64,7 +64,8 @@ def evaluate_detector(data_dir: str | Path, country: str = "ecuador", split: str
     payload = json.loads(labels_path.read_text(encoding="utf-8"))
     normalize_coco(payload)
     category_id = int(payload["categories"][0]["id"])
-    checkpoint_path = checkpoint or f"models/{country}/detector/rtdetrv2_s/openvino"
+    default_checkpoint = "models/canada/detector/candidates/rtdetrv2_s/openvino" if country == "canada" else f"models/{country}/detector/rtdetrv2_s/openvino"
+    checkpoint_path = checkpoint or default_checkpoint
     # Evaluation must fail when this exact candidate is missing, without substituting weights.
     detector = PlateDetector(checkpoint=checkpoint_path, model_id=model_id, conf=threshold,
                              class_id=0, device="CPU", fallback_checkpoint=None)
@@ -106,7 +107,8 @@ def evaluate_detector(data_dir: str | Path, country: str = "ecuador", split: str
                   map50_95_pequenas=result["map50_95_small"],
                   map50_95_medianas=result["map50_95_medium"],
                   map50_95_grandes=result["map50_95_large"])
-    output_path = result_path or f"results/metrics/detector_rtdetr_{country}_{split}.json"
+    metrics_dir = "results/canada/metrics" if country == "canada" else "results/metrics"
+    output_path = result_path or f"{metrics_dir}/detector_rtdetr_{country}_{split}.json"
     save_json(result, output_path)
     logger.info("Detector RT-DETRv2-S/OpenVINO (%s): %s", split, result)
     return result
@@ -157,7 +159,7 @@ def main() -> None:
     sub = parser.add_subparsers(dest="cmd", required=True)
     p_detector = sub.add_parser("detector")
     p_detector.add_argument("--data-dir", required=True, help="Raíz de un dataset COCO Detection")
-    p_detector.add_argument("--country", choices=("ecuador", "usa"), default="ecuador")
+    p_detector.add_argument("--country", choices=("ecuador", "usa", "canada"), default="ecuador")
     p_detector.add_argument("--split", choices=("train", "val", "valid", "test"), default="test")
     p_detector.add_argument("--checkpoint", default=None)
     p_detector.add_argument("--model-id", default=DEFAULT_MODEL_ID)

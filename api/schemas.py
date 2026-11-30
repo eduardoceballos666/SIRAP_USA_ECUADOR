@@ -7,11 +7,12 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from src.countries import Country
+
 Resultado = Literal["AUTORIZADO", "DENEGADO", "NO_REGISTRADO", "VERIFICACION_MANUAL"]
 Accion = Literal["APERTURA_AUTOMATICA", "APERTURA_MANUAL", "SOLO_REGISTRO", "RECHAZO"]
 Movimiento = Literal["ENTRADA", "SALIDA"]
 Rol = Literal["OPERADOR", "SUPERVISOR", "ADMINISTRADOR"]
-Country = Literal['ecuador', 'usa']
 
 class CountryFields(BaseModel):
     country: Country = 'ecuador'

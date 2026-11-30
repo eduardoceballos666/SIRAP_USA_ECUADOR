@@ -16,10 +16,11 @@ from fastapi.responses import FileResponse
 from api import schemas
 from api.jsonsafe import plain
 from api.deps import current_user, get_barrier, get_config, get_store, get_pipeline, thresholds, profile_country
-from src.access_control import AccessDecision, decide_access, decide_usa_access
+from src.access_control import AccessDecision, decide_access, decide_regional_access
 from src.plate_identity import normalize_identity, public_plate_record
 from api.recognition_evidence import evidence_store
-from api.providers import usa_jdpower
+from api.providers import canada_registry, usa_jdpower
+from src.countries import REGISTRY_PREFIXES
 from src.data_processing import ImageLimits, ImageValidationError, load_image, normalize_plate
 from src.storage import StorageError
 from src.github_storage import durable_backup_configured
@@ -140,10 +141,10 @@ def _decision_out(decision: AccessDecision) -> schemas.Decision:
 
 def _decide(plate: str | None, ocr_conf: float, det_conf: float | None,
             country='ecuador', jurisdiction=None, confirmed=False) -> AccessDecision:
-    if country=='usa':
-        return decide_usa_access(plate,jurisdiction,ocr_conf,get_store(),det_confidence=det_conf,
+    if country in REGISTRY_PREFIXES:
+        return decide_regional_access(plate,jurisdiction,ocr_conf,get_store(),country=country,det_confidence=det_conf,
                                  temporal_confirmed=confirmed,
-                                 automatic_enabled=get_config('usa')['automatic_access']['enabled'])
+                                 automatic_enabled=get_config(country)['automatic_access']['enabled'])
     ocr_threshold, det_threshold, distance = thresholds()
     return decide_access(plate, ocr_conf, get_store(), ocr_threshold, distance,
                          det_confidence=det_conf, det_threshold=det_threshold)
@@ -160,7 +161,7 @@ def _recognition_out(rec,pipeline,image,receipt=None):
         ok,buffer=cv2.imencode('.jpg',cv2.cvtColor(rec.crop,cv2.COLOR_RGB2BGR),[cv2.IMWRITE_JPEG_QUALITY,90])
         crop_b64=base64.b64encode(buffer.tobytes()).decode() if ok else None
     data=rec.as_dict()
-    if rec.country=='usa':
+    if rec.country in REGISTRY_PREFIXES:
         data.update(ocr_confidence=rec.ocr_confidence,det_confidence=rec.det_confidence)
     return schemas.Recognition(**data,detector_is_model=pipeline.detector.is_model,
         crop_jpeg_base64=crop_b64,image_width=int(image.shape[1]),image_height=int(image.shape[0]),
@@ -169,7 +170,9 @@ def _recognition_out(rec,pipeline,image,receipt=None):
 
 
 @router.get("/samples", summary="Imágenes de ejemplo precargadas")
-def list_samples(_: dict = Depends(current_user)) -> list[dict[str, str]]:
+def list_samples(user: dict = Depends(current_user)) -> list[dict[str, str]]:
+    if user.get('country') == 'canada':
+        return []
     return [{"nombre": name, "etiqueta": label, "url": f"/api/samples/{name}"}
             for name, label in SAMPLE_LABELS.items() if (SAMPLES_DIR / name).exists()]
 
@@ -200,19 +203,19 @@ def recognize(file: UploadFile = File(..., description="JPG, PNG o WEBP; máx. 1
         raise HTTPException(422, str(exc))
     received_at=time.monotonic()
     try:
-        pipeline = get_pipeline('usa') if country=='usa' else get_pipeline()
+        pipeline = get_pipeline() if country=='ecuador' else get_pipeline(country)
     except (ValueError,FileNotFoundError,RuntimeError) as exc:
         logger.error('No se pudo cargar el perfil %s: %s',country,exc)
         raise HTTPException(503,f'El modelo del perfil {country} no está disponible. Puede verificar la placa manualmente.') from exc
     try:
-        if country=='usa':
+        if country in REGISTRY_PREFIXES:
             readings=pipeline.recognize_many(image)
             receipts=evidence_store.record(readings,owner=user['usuario'],gate=garita,
                 session=capture_session or str(uuid.uuid4()),frame_id=frame_id or str(uuid.uuid4()),
-                image_sha256=hashlib.sha256(image.tobytes()).hexdigest(),received_at=received_at)
+                image_sha256=hashlib.sha256(image.tobytes()).hexdigest(),received_at=received_at,country=country)
             candidates=[]
             for rec,receipt in zip(readings,receipts):
-                decision=_decide(rec.plate,rec.ocr_confidence,rec.det_confidence,'usa',rec.jurisdiction,receipt.confirmed)
+                decision=_decide(rec.plate,rec.ocr_confidence,rec.det_confidence,country,rec.jurisdiction,receipt.confirmed)
                 candidates.append(schemas.CandidateOut(recognition=_recognition_out(rec,pipeline,image,receipt),
                                                        decision=_decision_out(decision)))
             return schemas.RecognizeOut(**candidates[0].model_dump(),candidates=candidates)
@@ -233,6 +236,10 @@ def start_vehicle_data_lookup(body: schemas.VerifyIn, background_tasks: Backgrou
     profile_country(user,body.country)
     identity=_identity(body.placa,body.country,body.jurisdiction)
     plate=identity.serial
+    if body.country == 'canada':
+        request_id = str(uuid.uuid4())
+        _store_lookup(request_id, canada_registry.lookup(identity, get_store()))
+        return {'request_id': request_id, 'estado': 'completado', 'placa': plate}
     if body.country=='usa':
         # U.S. plates never go to SRI. They go to J.D. Power only when vehicle_lookup.enabled is true in
         # config/countries/usa.yaml (authorized access); otherwise only the local registry is read.
@@ -258,10 +265,10 @@ def start_vehicle_data_lookup(body: schemas.VerifyIn, background_tasks: Backgrou
 
 
 @router.get("/plates/vehicle-data/{request_id}", summary="Consultar el estado de la búsqueda del vehículo")
-def get_vehicle_data_lookup(request_id: str, _: dict = Depends(current_user)) -> dict:
+def get_vehicle_data_lookup(request_id: str, user: dict = Depends(current_user)) -> dict:
     with _VEHICLE_LOOKUP_LOCK:
         result = _VEHICLE_LOOKUPS.get(request_id)
-        if result is None:
+        if result is None or (user.get("country") and user["country"] != result.get("country", "ecuador")):
             raise HTTPException(404, "La búsqueda ya no está disponible. Vuelva a consultar la placa.")
         return {key: value for key, value in result.items() if not key.startswith("_")}
 
@@ -271,9 +278,9 @@ def verify_plate(body: schemas.VerifyIn, user: dict = Depends(current_user)) -> 
     profile_country(user,body.country)
     identity=_identity(body.placa,body.country,body.jurisdiction)
     plate=identity.serial
-    if body.country=='usa':
-        decision=_decide(plate,1.0,None,'usa',identity.jurisdiction)
-        return schemas.VerifyOut(placa=plate,country='usa',jurisdiction=identity.jurisdiction,
+    if body.country in REGISTRY_PREFIXES:
+        decision=_decide(plate,1.0,None,body.country,identity.jurisdiction)
+        return schemas.VerifyOut(placa=plate,country=body.country,jurisdiction=identity.jurisdiction,
                                   identity_key=identity.key,decision=_decision_out(decision))
     ocr_threshold, det_threshold, _ = thresholds()
     decision = decide_access(plate, 1.0, get_store(), ocr_threshold, 0)
@@ -408,9 +415,9 @@ def register_operation(body: schemas.OperationIn, background_tasks: BackgroundTa
         body.country=='ecuador' or body.jurisdiction) else None
     plate=identity.serial if identity else None
     receipt=None
-    if body.country=='usa' and body.origen=='DETECCION':
+    if body.country in REGISTRY_PREFIXES and body.origen=='DETECCION':
         try:
-            receipt=evidence_store.get(body.evidence_id,owner=user['usuario'],gate=body.garita,
+            receipt=evidence_store.get(body.evidence_id,owner=user['usuario'],gate=body.garita,country=body.country,
                                        identity_key=identity.key if identity else None)
         except ValueError as exc:
             raise HTTPException(409,str(exc)) from exc
@@ -419,11 +426,11 @@ def register_operation(body: schemas.OperationIn, background_tasks: BackgroundTa
             raise HTTPException(409,'La matrícula no coincide con la lectura guardada en el servidor.')
         plate=rec.plate
         body.jurisdiction=rec.jurisdiction
-        identity=_identity(plate,'usa',rec.jurisdiction) if plate and rec.jurisdiction else None
+        identity=_identity(plate,body.country,rec.jurisdiction) if plate and rec.jurisdiction else None
         body.confianza_ocr=rec.ocr_confidence
         body.det_confidence=rec.det_confidence
         body.placa_leida=rec.plate_raw
-    if body.country=='usa' and body.origen=='MANUAL' and body.accion=='APERTURA_AUTOMATICA':
+    if body.country in REGISTRY_PREFIXES and body.origen=='MANUAL' and body.accion=='APERTURA_AUTOMATICA':
         raise HTTPException(409,'La apertura automática requiere dos lecturas del detector confirmadas en el servidor.')
     confidence = 1.0 if body.origen == "MANUAL" else (body.confianza_ocr or 0.0)
     decision = _decide(plate, confidence, None if body.origen == "MANUAL" else body.det_confidence,
@@ -441,9 +448,9 @@ def register_operation(body: schemas.OperationIn, background_tasks: BackgroundTa
                             "Apertura bloqueada: configure primero el respaldo CSV privado y persistente.")
     final = plate if decision.resultado != "VERIFICACION_MANUAL" or body.origen == "MANUAL" else None
     claimed=False
-    if body.country=='usa' and body.accion=='APERTURA_AUTOMATICA':
+    if body.country in REGISTRY_PREFIXES and body.accion=='APERTURA_AUTOMATICA':
         try:
-            receipt=evidence_store.get(body.evidence_id,owner=user['usuario'],gate=body.garita,
+            receipt=evidence_store.get(body.evidence_id,owner=user['usuario'],gate=body.garita,country=body.country,
                                        identity_key=identity.key,claim=True)
             claimed=True
         except ValueError as exc:
@@ -547,7 +554,8 @@ def register_operation(body: schemas.OperationIn, background_tasks: BackgroundTa
                 "RECHAZO": "Rechazo registrado; la barrera permanece cerrada.",
                 "SOLO_REGISTRO": "Operación registrada sin abrir la barrera."}
     if body.origen == "DETECCION" and final:
-        messages[body.accion] += ((' Detección guardada; datos del registro local de Estados Unidos de América.' if body.country=='usa' else
+        messages[body.accion] += ((' Detección guardada en el registro local de Canadá.' if body.country=='canada' else
+                                  ' Detección guardada; datos del registro local de Estados Unidos de América.' if body.country=='usa' else
                                   " Detección guardada en el CSV de GitHub; consultando los datos vehiculares del SRI.")
                                   if export_saved else
                                   " No se guardó en GitHub; revise la configuración del repositorio y el token.")

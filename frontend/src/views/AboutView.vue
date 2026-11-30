@@ -19,7 +19,7 @@ const isUSA = computed(() => session.country === 'usa')
 const development = computed(() => info.value?.metricas?.development)
 const counts = computed(() => development.value?.counts || {})
 const cards = computed(() => [
-  { label: t('País'), value: t(session.country), sub: t('Misma interfaz y mismos pesos para ambos países.') },
+  { label: t('País'), value: t(session.country), sub: t('Los perfiles comparten interfaz y pesos.') },
   { label: t('Detector RT-DETRv2-S'), value: 'OpenVINO', sub: t('Semilla 2 compartida') },
   { label: t('Umbral del detector'), value: num(info.value?.umbral_detector, 2), sub: t('Configuración operativa actual') },
   { label: t('Umbral OCR'), value: pct(info.value?.umbral_ocr, 0), sub: t('Probabilidad mínima por carácter') },
@@ -47,15 +47,17 @@ const cards = computed(() => [
     <section class="card space-y-3 leading-relaxed">
       <h2 class="card-title">{{ $t('Cómo funciona') }}</h2>
       <p>{{ $t('El país y el idioma se eligen al iniciar sesión. El reconocimiento, las listas y el historial usan ese país.') }}</p>
-      <p>{{ $t('Ambos países usan el detector entrenado para USA y el mismo OCR global, sin reentrenamiento.') }}</p>
+      <p>{{ $t('Los perfiles usan el detector entrenado para USA y el mismo OCR global.') }}</p>
       <p v-if="isUSA">{{ $t('USA conserva letras y números y exige estado emisor más matrícula para identificar un vehículo.') }}</p>
+      <p v-else-if="session.country === 'canada'">{{ $t('Canadá identifica la placa por provincia o territorio y matrícula.') }}</p>
       <p v-else>{{ $t('Ecuador aplica su formato de matrícula, por ejemplo ABC-1234, sin exigir un estado emisor.') }}</p>
       <p v-if="isUSA">{{ $t('La apertura normal requiere lista blanca vigente y dos cuadros distintos confirmados por el servidor en 7,5 segundos.') }}</p>
       <p>{{ $t('Cada operación queda en el historial con usuario, garita y hora. La barrera configurada es simulada.') }}</p>
     </section>
     <section class="card space-y-3 leading-relaxed">
       <h2 class="card-title">{{ $t('Entrenamiento y validación') }}</h2>
-      <p v-if="!isUSA">{{ $t('El rendimiento del checkpoint compartido con placas ecuatorianas está pendiente de evaluación.') }}</p>
+      <p v-if="session.country === 'canada'">{{ $t('La validación con placas canadienses está pendiente.') }}</p>
+      <p v-else-if="!isUSA">{{ $t('El rendimiento del checkpoint compartido con placas ecuatorianas está pendiente de evaluación.') }}</p>
       <template v-else-if="development">
         <p>{{ $t('Diagnóstico de desarrollo con ocho fotos reutilizadas; no es un test final independiente.') }}</p>
         <table class="w-full text-sm"><tbody>

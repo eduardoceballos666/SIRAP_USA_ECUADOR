@@ -9,3 +9,5 @@ Ecuador usa la integración del SRI. Para EE. UU., `usa_jdpower.py` consulta el 
 ## English
 
 Ecuador uses the SRI integration. For the U.S., `usa_jdpower.py` reads J.D. Power's public report with Chromium (Playwright) and returns Year and model, Color, Body type and State. It is controlled by `vehicle_lookup.enabled` in `config/countries/usa.yaml`; if J.D. Power denies access (401/403/429) it is not retried and only local data is shown.
+
+[Consulta de vehículos canadienses por provincia o territorio y matrícula](canada_registry.py).

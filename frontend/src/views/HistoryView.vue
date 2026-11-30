@@ -6,7 +6,7 @@ import { ACTION, RESULT, TONE_PILL, formatDateTime, pct, today } from '@/lib/for
 import { useAuthStore } from '@/stores/auth'
 import { useSessionStore } from '@/stores/session'
 import { localeTag } from '@/i18n'
-import { US_STATES } from '@/lib/plateIdentity'
+import { jurisdictions, jurisdictionLabel } from '@/lib/plateIdentity'
 
 const auth = useAuthStore()
 const session = useSessionStore()
@@ -46,7 +46,7 @@ onMounted(async () => {
   <section class="card mb-5">
     <form class="grid gap-3 sm:grid-cols-2 lg:grid-cols-7" @submit.prevent="load">
       <div><label class="field-label">{{ $t('País') }}</label><p class="field">{{ $t(session.country) }}</p></div>
-      <div v-if="filters.country === 'usa'"><label class="field-label">{{ $t('Estado emisor') }}</label><select v-model="filters.jurisdiction" class="field"><option value="">{{ $t('Todos') }}</option><option v-for="(name, code) in US_STATES" :key="code" :value="code">{{ code }} · {{ name }}</option></select></div>
+      <div v-if="jurisdictions(filters.country)"><label class="field-label">{{ $t(jurisdictionLabel(filters.country)) }}</label><select v-model="filters.jurisdiction" class="field"><option value="">{{ $t('Todos') }}</option><option v-for="(name, code) in jurisdictions(filters.country)" :key="code" :value="code">{{ code }} · {{ name }}</option></select></div>
       <div><label class="field-label">{{ $t("Desde") }}</label><input v-model="filters.desde" type="date" class="field" /></div>
       <div><label class="field-label">{{ $t("Hasta") }}</label><input v-model="filters.hasta" type="date" class="field" /></div>
       <div><label class="field-label">{{ $t("Placa") }}</label><input v-model.trim="filters.placa" class="field font-mono uppercase" :placeholder='$t("PBA-8901")' /></div>

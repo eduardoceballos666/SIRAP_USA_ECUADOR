@@ -1,0 +1,36 @@
+{
+  "candidates": [
+    {
+      "seed": 0,
+      "run_dir": "/content/rtdetrv2_usa_runs/seed_0",
+      "map50_95": 0.8269164522349515,
+      "map50": 0.9866850227965243,
+      "recall": 1.0,
+      "precision": 0.9866850227965243
+    },
+    {
+      "seed": 1,
+      "run_dir": "/content/rtdetrv2_usa_runs/seed_1",
+      "map50_95": 0.8321266121328338,
+      "map50": 0.9857972123755587,
+      "recall": 1.0,
+      "precision": 0.9857972123755587
+    },
+    {
+      "seed": 2,
+      "run_dir": "/content/rtdetrv2_usa_runs/seed_2",
+      "map50_95": 0.8280494065384778,
+      "map50": 0.985303491240388,
+      "recall": 1.0,
+      "precision": 0.985303491240388
+    }
+  ],
+  "selected": {
+    "seed": 1,
+    "run_dir": "/content/rtdetrv2_usa_runs/seed_1",
+    "map50_95": 0.8321266121328338,
+    "map50": 0.9857972123755587,
+    "recall": 1.0,
+    "precision": 0.9857972123755587
+  }
+}

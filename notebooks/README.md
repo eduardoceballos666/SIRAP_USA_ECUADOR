@@ -16,3 +16,5 @@ Research is off by default. Roboflow download requires `ROBOFLOW_API_KEY` in Sec
 Historical staged USA notebooks and metrics retain their own model identities in Git history. The independent seed-2 test remains unrun pending a separate reviewed source. Reused photo checks, synthetic software tests and previous checkpoints' reports are not substitutes for it. The notebook does not publish model binaries or operational data.
 
 Fine-tuning uses Transformers/PyTorch and exports OpenVINO IR; the application does not need Transformers for inference. Checkpoint, dataset and component licenses remain separate.
+
+[Preparación COCO, diagnóstico y evaluación del perfil canadiense](canada/).

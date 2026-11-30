@@ -11,6 +11,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from api.security import decode_token, ensure_credentials_table
 from api.settings import settings
+from src.countries import COUNTRY_NAMES, REGISTRY_PREFIXES
 from src.access_control import barrier_from_config
 from src.storage import CsvStore
 from src.model import ALPRPipeline
@@ -20,15 +21,15 @@ from copy import deepcopy
 _bearer = HTTPBearer(auto_error=False)
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=len(COUNTRY_NAMES))
 def _config_for_country(country: str) -> dict[str, Any]:
-    if country not in ('ecuador','usa'):
+    if country not in COUNTRY_NAMES:
         raise ValueError('País inválido.')
     cfg=deepcopy(load_config())
-    if country=='usa':
-        profile=load_config('config/countries/usa.yaml')
+    if country in REGISTRY_PREFIXES:
+        profile=load_config(f'config/countries/{country}.yaml')
         cfg.update(profile)
-        cfg['decision']={'umbral_confianza_ocr':.94,'distancia_max_similar':0}
+        cfg['decision']={'umbral_confianza_ocr':profile['ocr']['confidence'],'distancia_max_similar':0}
     return cfg
 
 def get_config(country: str = 'ecuador') -> dict[str, Any]:
@@ -45,10 +46,13 @@ def get_store() -> CsvStore:
     return db
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=len(COUNTRY_NAMES))
 def _pipeline_for_country(country: str) -> ALPRPipeline:
     """The same detector/OCR resources serve both country interpretation profiles."""
     cfg=get_config(country)
+    if country == "canada":
+        from src.canada_pipeline import build_canada_pipeline
+        return build_canada_pipeline(_shared_pipeline())
     return _shared_pipeline().for_country(country,cfg.get('placas',{}).get('patrones'))
 
 @lru_cache(maxsize=1)
@@ -74,8 +78,9 @@ def get_barrier():
 
 def thresholds(country: str = 'ecuador') -> tuple[float, float, int]:
     """(umbral OCR, umbral de decisión del detector, distancia de «casi coincide»)."""
-    if country=='usa':
-        return .94,.70,0
+    if country in REGISTRY_PREFIXES:
+        cfg = get_config(country)
+        return cfg['ocr']['confidence'], cfg['detector']['confidence'], 0
     cfg = get_config()
     det = cfg['detector'].get('conf_decision',.70)
     return float(cfg["decision"]["umbral_confianza_ocr"]), float(det), int(cfg["decision"]["distancia_max_similar"])
@@ -101,7 +106,7 @@ def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(_bea
     row = rows.iloc[-1]
     # Lee nombre y rol vigentes desde el CSV para aplicar de inmediato cambios administrativos.
     country=payload.get('country','ecuador')
-    if country not in ('ecuador','usa'):
+    if country not in COUNTRY_NAMES:
         raise HTTPException(401,'País de sesión inválido; vuelva a iniciar sesión.')
     return {"usuario": payload["sub"], "nombre": row["nombre"], "rol": row["rol"],
             'country':country,'language':payload.get('language','en')}

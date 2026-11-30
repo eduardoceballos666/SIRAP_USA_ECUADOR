@@ -1,3 +1,5 @@
+import { COUNTRIES } from './defaultCountry.js'
+
 // Keep only the attempt ID/context, never a plate, image, token or OCR payload.
 const PREFIX = 'sirap_pending_operation_v1:'
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
@@ -5,7 +7,7 @@ const ACTIONS = ['APERTURA_AUTOMATICA', 'APERTURA_MANUAL', 'SOLO_REGISTRO', 'REC
 const SETTLED = ['CONFIRMADA', 'FALLIDA', 'CANCELADA', 'NO_APLICA']
 
 export function pendingOperationKey(scope) {
-  if (!scope?.usuario || !['usa', 'ecuador'].includes(scope.country)) {
+  if (!scope?.usuario || !COUNTRIES.includes(scope.country)) {
     throw new Error('Inicie sesión para recuperar la operación pendiente.')
   }
   return PREFIX + encodeURIComponent(scope.country) + ':' + encodeURIComponent(scope.usuario)

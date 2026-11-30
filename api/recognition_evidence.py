@@ -24,7 +24,7 @@ class Evidence:
         return len(self.frames)>=2
 
     def audit(self):
-        return dict(evidence_id=self.id,country='usa',identity_key=self.reading.identity_key,
+        return dict(evidence_id=self.id,country=self.reading.country,identity_key=self.reading.identity_key,
                     seed=2,detector_threshold=.70,ocr_threshold=.94,
                     detector_confidence=self.reading.det_confidence,ocr_confidence=self.reading.ocr_confidence,
                     frames=[dict(frame_id=f[0],image_sha256=f[1],received_at_monotonic=f[2]) for f in self.frames])
@@ -44,10 +44,12 @@ class EvidenceStore:
         while len(self._tracks)>self.maximum:
             self._tracks.pop(next(iter(self._tracks)))
 
-    def record(self,readings,*,owner,gate,session,frame_id,image_sha256,received_at):
+    def record(self,readings,*,owner,gate,session,frame_id,image_sha256,received_at,country="usa"):
         """One receipt per candidate; require two unique frame IDs AND image hashes."""
         now=self.clock()
-        prefix=(owner,gate,session)
+        prefix=(owner,gate,session,country)
+        if any(r.country != country for r in readings):
+            raise ValueError("El país de la lectura no coincide con el de la sesión.")
         with self._lock:
             self._purge(now)
             eligible=[r for r in readings if r.identity_key and math.isfinite(r.ocr_confidence)
@@ -56,7 +58,7 @@ class EvidenceStore:
             eligible_ids={id(r) for r in eligible}
             # A missing/changed identity interrupts confirmation, rather than reusing an old car.
             for key in list(self._tracks):
-                if key[:3]==prefix and key[3] not in current:
+                if key[:4]==prefix and key[4] not in current:
                     self._tracks.pop(key,None)
             output=[]
             for reading in readings:
@@ -76,11 +78,11 @@ class EvidenceStore:
                 output.append(receipt)
             return output
 
-    def get(self,evidence_id,*,owner,gate,identity_key=None,claim=False):
+    def get(self,evidence_id,*,owner,gate,identity_key=None,claim=False,country="usa"):
         with self._lock:
             self._purge(self.clock())
             receipt=self._receipts.get(str(evidence_id or ''))
-            if receipt is None or receipt.owner!=owner or receipt.gate!=gate:
+            if receipt is None or receipt.owner!=owner or receipt.gate!=gate or receipt.reading.country!=country:
                 raise ValueError('La confirmación ya no está disponible. Procese de nuevo la imagen o cámara.')
             if identity_key is not None and receipt.reading.identity_key!=identity_key:
                 raise ValueError('La placa o el estado no coinciden con la lectura confirmada en el servidor.')
@@ -89,7 +91,7 @@ class EvidenceStore:
             if claim:
                 if not receipt.confirmed:
                     raise ValueError('Se requieren dos cuadros distintos dentro de 7,5 segundos.')
-                binding=(receipt.owner,receipt.gate,receipt.session,receipt.reading.identity_key)
+                binding=(receipt.owner,receipt.gate,receipt.session,receipt.reading.country,receipt.reading.identity_key)
                 if binding in self._reservations:
                     raise ValueError('Ya existe una solicitud de apertura para esta confirmación. No repita la orden.')
                 self._reservations[binding]=receipt.id
@@ -101,7 +103,7 @@ class EvidenceStore:
             receipt=self._receipts.get(evidence_id)
             if receipt:
                 receipt.claimed=False
-                binding=(receipt.owner,receipt.gate,receipt.session,receipt.reading.identity_key)
+                binding=(receipt.owner,receipt.gate,receipt.session,receipt.reading.country,receipt.reading.identity_key)
                 if self._reservations.get(binding)==evidence_id:
                     self._reservations.pop(binding,None)
 
@@ -109,9 +111,9 @@ class EvidenceStore:
         with self._lock:
             # Older receipts from the same vehicle/session must not open a second time.
             for item in self._receipts.values():
-                if (item.owner,item.gate,item.session,item.reading.identity_key)==(
-                    receipt.owner,receipt.gate,receipt.session,receipt.reading.identity_key):
+                if (item.owner,item.gate,item.session,item.reading.country,item.reading.identity_key)==(
+                    receipt.owner,receipt.gate,receipt.session,receipt.reading.country,receipt.reading.identity_key):
                     item.claimed=True
-            self._tracks.pop((receipt.owner,receipt.gate,receipt.session,receipt.reading.identity_key),None)
+            self._tracks.pop((receipt.owner,receipt.gate,receipt.session,receipt.reading.country,receipt.reading.identity_key),None)
 
 evidence_store=EvidenceStore()

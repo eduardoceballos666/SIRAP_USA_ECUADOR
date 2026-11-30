@@ -25,6 +25,7 @@ from api.routers import admin, auth, recognition, reports
 from api.settings import settings
 from src.utils import ROOT_DIR, get_logger
 from src.storage import StorageError
+from src.countries import COUNTRY_NAMES
 
 logger = get_logger("sirap.api")
 
@@ -34,7 +35,7 @@ async def lifespan(_: FastAPI):
     get_store()
     app.state.profile_status={}
     detectors=[]
-    for country in ('ecuador','usa'):
+    for country in COUNTRY_NAMES:
         try:
             pipeline=get_pipeline(country)
             detectors.append(pipeline.detector)
@@ -42,7 +43,7 @@ async def lifespan(_: FastAPI):
         except Exception as exc:  # noqa: BLE001 - la API conserva la verificación manual
             logger.error("No se pudo precargar el perfil %s: %s",country,exc)
             app.state.profile_status[country]={'model_ready':False,'seed':2,'training_country':'usa'}
-    app.state.shared_detector=len(detectors)==2 and detectors[0] is detectors[1]
+    app.state.shared_detector=len(detectors) == len(COUNTRY_NAMES) and all(d is detectors[0] for d in detectors)
     yield
 
 

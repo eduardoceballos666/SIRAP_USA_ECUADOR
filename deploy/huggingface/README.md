@@ -18,7 +18,7 @@ short_description: RT-DETRv2-S con OpenVINO y OCR de placas
 
 ## Acceso, idioma y país
 
-Abre la [aplicación SIRAP_USA_ECUADOR_HF](https://huggingface.co/spaces/eduardoceballos/SIRAP_USA_ECUADOR_HF). El idioma inicial es inglés. Puedes seleccionar Español, English, Português, Français, Deutsch o Italiano en el control **Idioma** de la pantalla de inicio de sesión o en el menú común una vez dentro. La preferencia se conserva en ese navegador. En el mismo login se elige **Ecuador o Estados Unidos**. Ambos países comparten la interfaz y los pesos; el país de sesión define las reglas OCR y los registros visibles.
+Abre la [aplicación SIRAP_USA_ECUADOR_HF](https://huggingface.co/spaces/eduardoceballos/SIRAP_USA_ECUADOR_HF). El idioma inicial es inglés. Puedes seleccionar Español, English, Português, Français, Deutsch o Italiano en el control **Idioma** de la pantalla de inicio de sesión o en el menú común una vez dentro. La preferencia se conserva en ese navegador. En el mismo login se elige **Ecuador, Estados Unidos o Canadá**. Los tres perfiles comparten la interfaz y los pesos; el país de sesión define las reglas OCR y los registros visibles.
 
 Las cuentas de demostración son `operador`, `supervisor` y `admin`. La contraseña se puede configurar mediante el secreto `SIRAP_DEMO_PASSWORD`. Si no se define, la API usa el valor predeterminado configurado en `api/settings.py`; para el Space público, configura explícitamente un valor propio y no publiques el valor del secreto. Los registros de demostración son ficticios y la barrera está simulada.
 
@@ -29,6 +29,10 @@ Este repositorio publica la aplicación en el Space [SIRAP_USA_ECUADOR_HF](https
 El destino está configurado como `eduardoceballos/SIRAP_USA_ECUADOR_HF` en el workflow y como valor predeterminado del script. No se necesita la variable de Actions `HF_SPACE`. Para desplegar, configura los secretos `HF_TOKEN` y `SIRAP_DATA_GITHUB_TOKEN`; `SIRAP_JWT_SECRET` y `SIRAP_DEMO_PASSWORD` son opcionales. Si el Space aún no existe, el script intenta crearlo con el token de Hugging Face.
 
 ## Persistencia y datos consultados
+
+### Perfil Canadá
+
+En el login selecciona **Canadá**. La matrícula incluye provincia o territorio emisor. Las consultas vehiculares usan el registro local. El perfil reutiliza el detector semilla 2 entrenado para USA y el OCR global. La apertura automática permanece desactivada en la configuración inicial y la exactitud en Canadá está pendiente de evaluación.
 
 ### Registros de la aplicación
 
@@ -49,7 +53,7 @@ Solo el perfil Ecuador consulta datos vehiculares públicos del SRI en segundo p
 
 ## Detector y licencia
 
-Ambos países ejecutan **el mismo RT-DETRv2-S/OpenVINO ajustado para USA, semilla 2**. El modelo está en el repositorio privado `eduardoceballos/SIRAP_USA_seed2`, fijado por commit y SHA-256 en `models/usa/selected_checkpoint.json`. El despliegue verifica acceso e integridad y guarda `SIRAP_USA_MODEL_TOKEN` como secreto del Space para descargarlo al iniciar. Los pesos privados no se copian al código público ni se entrena un modelo durante la construcción. El OCR global conserva los mismos pesos para ambos países.
+Los tres perfiles ejecutan **el mismo RT-DETRv2-S/OpenVINO ajustado para USA, semilla 2**. El modelo está en el repositorio privado `eduardoceballos/SIRAP_USA_seed2`, fijado por commit y SHA-256 en `models/usa/selected_checkpoint.json`. El despliegue verifica acceso e integridad y guarda `SIRAP_USA_MODEL_TOKEN` como secreto del Space para descargarlo al iniciar. Los pesos privados no se copian al código público ni se entrena un modelo durante la construcción. El OCR global conserva los mismos pesos para ambos países.
 
 Ecuador normaliza su formato (por ejemplo `ABC-1234`); USA conserva letras y números y requiere estado emisor más matrícula. No hay un reentrenamiento ecuatoriano en esta integración. El rendimiento del checkpoint compartido en Ecuador sigue pendiente de evaluación. Los informes históricos de otros modelos no son métricas de estos pesos.
 
@@ -73,7 +77,7 @@ SIRAP_USA_ECUADOR_HF 1.0 ofrece interfaz en español, inglés, portugués, franc
 
 ## English
 
-This folder contains the Hugging Face Space deployment guide and synchronization script. Login selects country and language. Ecuador and USA share the same USA-trained seed-2 detector and global OCR weights; only country interpretation and validation rules differ. USA requires state plus serial and server-confirmed distinct frames for normal opening. Ecuador performance remains unvalidated. Both profiles use the existing private CSV storage; USA vehicle lookup uses the local registry plus J.D. Power's public report; if J.D. Power does not answer, only local data is shown.
+This folder contains the Hugging Face Space deployment guide and synchronization script. Login selects country and language. Ecuador, USA and Canada share the same USA-trained seed-2 detector and global OCR weights; only country interpretation and validation rules differ. USA requires state plus serial and server-confirmed distinct frames for normal opening. Ecuador performance remains unvalidated. Both profiles use the existing private CSV storage; USA vehicle lookup uses the local registry plus J.D. Power's public report; if J.D. Power does not answer, only local data is shown.
 
 ## Licencia
 

@@ -4,7 +4,7 @@ import { language, messages, setLanguage, t } from '../src/i18n.js'
 
 // Texts that are written the same way in English and Italian.
 const sameInEnglishAndItalian = new Set([
-  'Contraseña', 'Contraseña * (mín. 8)', 'Archivo', ', en', 'ecuador', 'Estados Unidos', 'usa',
+  'Contraseña', 'Contraseña * (mín. 8)', 'Archivo', ', en', 'ecuador', 'Estados Unidos', 'usa', 'Canadá',
 ])
 
 test('every Italian text is translated, none falls back to English', () => {

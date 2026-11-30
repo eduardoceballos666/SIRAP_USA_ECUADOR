@@ -105,12 +105,22 @@ def _suggest(plate: str, store: Any, max_distance: int) -> str | None:
 
 def decide_usa_access(plate, jurisdiction, ocr_confidence, store, *, det_confidence=None,
                       temporal_confirmed=False, automatic_enabled=True):
-    """USA uses an exact state/serial identity and server-confirmed frames for opening."""
+    return decide_regional_access(plate, jurisdiction, ocr_confidence, store, country="usa",
+                                  det_confidence=det_confidence, temporal_confirmed=temporal_confirmed,
+                                  automatic_enabled=automatic_enabled)
+
+
+def decide_regional_access(plate, jurisdiction, ocr_confidence, store, *, country, det_confidence=None,
+                           temporal_confirmed=False, automatic_enabled):
+    """Use the exact issuing jurisdiction and serial within the selected country."""
     import math
     from src.plate_identity import normalize_identity, public_plate_record
     try:
-        identity=normalize_identity(plate,'usa',jurisdiction)
+        identity=normalize_identity(plate,country,jurisdiction)
     except ValueError:
+        if country == 'canada':
+            return AccessDecision('VERIFICACION_MANUAL', 'VERIFICACIÓN MANUAL', 'JURISDICCIÓN O MATRÍCULA SIN CONFIRMAR',
+                                  motivos=['Confirme la provincia o el territorio y la matrícula.'])
         return AccessDecision('VERIFICACION_MANUAL','VERIFICACIÓN MANUAL','ESTADO O MATRÍCULA SIN CONFIRMAR',
                               motivos=['Confirme la matrícula y su estado emisor; no se deduce el estado por ubicación.'])
     raw_vehicle=store.get_vehicle(identity.key)
@@ -131,10 +141,11 @@ def decide_usa_access(plate, jurisdiction, ocr_confidence, store, *, det_confide
                                   motivos=['Estado y matrícula confirmados en dos cuadros distintos en el servidor.'])
         detail='CONFIRMACIÓN TEMPORAL PENDIENTE' if automatic_enabled else 'APERTURA AUTOMÁTICA DESACTIVADA'
         return AccessDecision('VERIFICACION_MANUAL','VERIFICACIÓN MANUAL',detail,'BLANCA',vehicle,
-                              motivos=['La lista blanca está vigente; faltan dos cuadros distintos confirmados por el servidor.'])
+                              motivos=['Apertura automática desactivada para este perfil.'] if not automatic_enabled else
+                                     ['La lista blanca está vigente; faltan dos cuadros distintos confirmados por el servidor.'])
     return AccessDecision('NO_REGISTRADO','SIN AUTORIZACIÓN',
                           'REGISTRADO SIN PERMISO VIGENTE' if vehicle else 'PLACA NO REGISTRADA',vehiculo=vehicle,
-                          motivos=['Consulte o registre la combinación exacta de estado y matrícula.'])
+                          motivos=['Consulte o registre la combinación exacta de jurisdicción y matrícula.'])
 
 
 # --------------------------------------------------------------------------------------------

@@ -136,7 +136,7 @@ function formKey(value) {
   return countryPlateKey(value.placa, value.country || 'ecuador', value.jurisdiction)
 }
 function storageKey(value) {
-  return value.country === 'usa' ? formKey(value) : value.placa
+  return value.jurisdiction ? formKey(value) : value.placa
 }
 async function saveAuth() {
   const complete = auth_.placa.trim() && auth_.lista && auth_.motivo.trim() && auth_.vigente_hasta

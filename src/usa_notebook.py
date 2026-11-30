@@ -25,7 +25,7 @@ from PIL import Image
 
 from src.data_processing import clean_text, load_image, plate_distance
 from src.model import Recognition
-from src.plate_identity import US_STATES
+from src.countries import CANADA_JURISDICTIONS, US_STATES
 from src.usa_pipeline import USAPipeline, selected_checkpoint, validate_detector
 from src.utils import ROOT_DIR, load_config
 
@@ -78,7 +78,8 @@ class RuntimeSession:
     These receipts exist only in this process and cannot authorize the live API.
     The session never consults a whitelist, opens a barrier, or uploads an event.
     """
-    def __init__(self, pipeline=None, clock=None):
+    def __init__(self, pipeline=None, clock=None, *, country="usa"):
+        self.country = country
         from api.recognition_evidence import EvidenceStore
         self.pipeline = pipeline or load_runtime_pipeline()
         self.clock = clock or time.monotonic
@@ -89,7 +90,7 @@ class RuntimeSession:
         received = self.clock()
         readings = self.pipeline.recognize_many(image_rgb)
         receipts = self.evidence.record(readings, owner='notebook-diagnostic',
-            gate='local-diagnostic', session=self.session, frame_id=str(frame_id),
+            gate='local-diagnostic', country=self.country, session=self.session, frame_id=str(frame_id),
             image_sha256=hashlib.sha256(np.ascontiguousarray(image_rgb).tobytes()).hexdigest(),
             received_at=received)
         observations = []
@@ -98,7 +99,7 @@ class RuntimeSession:
             if reading.box is None:
                 continue
             observations.append(dict(plate_text=reading.plate or '', plate_key=reading.identity_key or '',
-                country='usa', jurisdiction=reading.jurisdiction, identity_key=reading.identity_key,
+                country=reading.country, jurisdiction=reading.jurisdiction, identity_key=reading.identity_key,
                 ocr_confidence_min=reading.ocr_confidence, ocr_confidence_mean=reading.ocr_mean_confidence,
                 det_confidence=reading.det_confidence, box=reading.box,
                 confirmation_count=len(receipt.frames), temporal_confirmed=receipt.confirmed,
@@ -130,13 +131,16 @@ def match_boxes(predictions, annotations, iou_threshold=0.50):
     return matches, unmatched
 
 
-def load_pilot_reference(root, reference_path=None):
+def load_pilot_reference(root, reference_path=None, *, country="usa"):
     """Accept at most eight reviewed source files and verify every original image hash."""
     root = Path(root).resolve()
     reference_path = Path(reference_path) if reference_path else root/'referencia_humana_8_fotos.json'
     if not reference_path.is_file():
         raise FileNotFoundError('Set PILOT8_ROOT to the extracted eight-photo bundle containing its human reference.')
     reference = json.loads(reference_path.read_text(encoding='utf-8'))
+    if country == 'canada' and reference.get('country') != country:
+        raise ValueError('The Canadian human reference must declare country=canada.')
+    regions = CANADA_JURISDICTIONS if country == 'canada' else US_STATES
     frames = reference.get('frames', [])
     if not 1 <= len(frames) <= MAX_PILOT_IMAGES:
         raise ValueError('A development pilot must contain between one and eight source images.')
@@ -160,8 +164,8 @@ def load_pilot_reference(root, reference_path=None):
                     or not 0 <= box[0] < box[2] <= width or not 0 <= box[1] < box[3] <= height):
                 raise ValueError('A human-reference box is outside its original image.')
             state = annotation.get('jurisdiction_gt')
-            if state and state not in US_STATES:
-                raise ValueError('A reference jurisdiction is not a supported state/DC code.')
+            if state and state not in regions:
+                raise ValueError('A reference jurisdiction is not a supported issuing jurisdiction.')
     return reference, reference_path
 
 
@@ -185,7 +189,7 @@ def image_bootstrap_interval(successes, trials, resamples=5000):
     return dict(lower=bounds[0], upper=bounds[1], method='paired image-cluster percentile bootstrap 95%', resamples=resamples)
 
 
-def evaluate_api_pilot(root, output_dir, reference_path=None, pipeline=None):
+def evaluate_api_pilot(root, output_dir, reference_path=None, pipeline=None, *, country="usa", profile=None):
     """Run the real /api/recognize handler on the reviewed photos in an isolated registry.
 
     No operational accounts, allowlists, SRI lookups, uploads, or barrier actions are used.
@@ -200,9 +204,9 @@ def evaluate_api_pilot(root, output_dir, reference_path=None, pipeline=None):
     from api.routers import recognition
     from src.storage import CsvStore
 
-    reference, reference_path = load_pilot_reference(root, reference_path)
+    reference, reference_path = load_pilot_reference(root, reference_path, country=country)
     pipeline = pipeline or load_runtime_pipeline()
-    profile = runtime_profile(pipeline)
+    profile = profile or runtime_profile(pipeline)
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     output_rows, image_counts = [], []
@@ -220,7 +224,7 @@ def evaluate_api_pilot(root, output_dir, reference_path=None, pipeline=None):
         stack.enter_context(patch.dict(os.environ, {'SIRAP_GITHUB_REQUIRED':'0', 'SIRAP_DATA_GITHUB_TOKEN':''}))
         database = CsvStore(temporary)
         stack.enter_context(patch.object(recognition, 'get_store', lambda: database))
-        stack.enter_context(patch.object(recognition, 'get_pipeline', lambda country='usa': pipeline))
+        stack.enter_context(patch.object(recognition, 'get_pipeline', lambda *args: pipeline))
         stack.enter_context(patch.object(recognition, 'get_barrier', forbidden))
         stack.enter_context(patch.object(recognition, 'append_detection', lambda row: None))
         stack.enter_context(patch.object(recognition, 'enrich_detection', forbidden))
@@ -229,11 +233,11 @@ def evaluate_api_pilot(root, output_dir, reference_path=None, pipeline=None):
         app = FastAPI(telemetry={'auto_configure':False})
         app.include_router(recognition.router)
         app.dependency_overrides[current_user] = lambda: dict(usuario='pilot8-diagnostic',
-            nombre='Isolated diagnostic', rol='OPERADOR', country='usa')
+            nombre='Isolated diagnostic', rol='OPERADOR', country=country)
         with TestClient(app) as client:
             for frame in reference['frames']:
                 path = Path(root)/'originales'/frame['photo']
-                response = client.post('/api/recognize', data={'country':'usa', 'garita':'Diagnostic',
+                response = client.post('/api/recognize', data={'country':country, 'garita':'Diagnostic',
                     'capture_session':str(uuid.uuid4()), 'frame_id':frame['photo']},
                     files={'file':(frame['photo'], path.read_bytes(), 'image/jpeg')})
                 if response.status_code != 200:
@@ -292,8 +296,9 @@ def evaluate_api_pilot(root, output_dir, reference_path=None, pipeline=None):
     for label, successes, trials in (('serial_exact','serial_exact','known_serials'), ('state_exact','state_exact','known_states')):
         intervals[label] = dict(wilson=wilson_interval(counts[successes],counts[trials]),
             image_cluster_bootstrap=image_bootstrap_interval([r[successes] for r in image_counts], [r[trials] for r in image_counts]))
-    report = dict(scope='reused eight-photo development pilot through the real USA API',
-        independent_final_test=False, original_images_reused=True, source_images_limit=MAX_PILOT_IMAGES,
+    scope = 'reused eight-photo development pilot through the real USA API' if country == 'usa' else 'Canadian development pilot through the recognition API'
+    report = dict(scope=scope, country=country, independent_final_test=False,
+        original_images_reused=True if country == 'usa' else reference.get('original_images_reused'), source_images_limit=MAX_PILOT_IMAGES,
         model={key:profile[key] for key in ('seed','artifact_repository','artifact_revision','detector_sha256','metadata_sha256','ocr_sha256')},
         detector_threshold=DETECTOR_THRESHOLD, ocr_threshold=OCR_THRESHOLD, counts=counts,
         confidence_intervals_95=intervals, packages=profile['packages'],
@@ -301,12 +306,12 @@ def evaluate_api_pilot(root, output_dir, reference_path=None, pipeline=None):
         elapsed_seconds=time.perf_counter()-start, access_operations=0,
         notes=['Unresolved scenes are excluded from complete-scene detection counts.',
                'OCR denominators include only matched detections with a known reference for that field.',
-               'The convenience set has prior review exposure; intervals do not remove this bias.',
+               'This development set does not establish independent model accuracy.',
                'No empty-scene false-alarm estimate, independent final test or physical barrier test.'])
     columns = list(dict.fromkeys(key for row in output_rows for key in row))
-    with (output_dir/'usa_seed2_pilot_private_rows.csv').open('w',encoding='utf-8-sig',newline='') as handle:
+    with (output_dir/f'{country}_seed2_pilot_private_rows.csv').open('w',encoding='utf-8-sig',newline='') as handle:
         writer = csv.DictWriter(handle,fieldnames=columns);writer.writeheader();writer.writerows(output_rows)
-    (output_dir/'usa_seed2_pilot_summary.json').write_text(json.dumps(report,indent=2,allow_nan=False)+'\n',encoding='utf-8')
+    (output_dir/f'{country}_seed2_pilot_summary.json').write_text(json.dumps(report,indent=2,allow_nan=False)+'\n',encoding='utf-8')
     return report
 
 

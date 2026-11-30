@@ -218,11 +218,12 @@ def train_detector(data_dir: str | Path, country: str = "ecuador", model_id: str
     from transformers import (AutoImageProcessor, EarlyStoppingCallback, RTDetrV2ForObjectDetection,
                               Trainer)
 
-    if country not in {"ecuador", "usa"}:
-        raise ValueError("country debe ser 'ecuador' o 'usa'.")
+    if country not in {"ecuador", "usa", "canada"}:
+        raise ValueError("country debe ser 'ecuador', 'usa' o 'canada'.")
     training_defaults = {
         "ecuador": {"epochs": 30, "early_stopping_patience": 5},
         "usa": {"epochs": 50, "early_stopping_patience": 8},
+        "canada": {"epochs": 50, "early_stopping_patience": 8},
     }
     defaults = training_defaults[country]
     epochs = defaults["epochs"] if epochs is None else epochs
@@ -233,7 +234,8 @@ def train_detector(data_dir: str | Path, country: str = "ecuador", model_id: str
     )
     if epochs < 1 or early_stopping_patience < 1:
         raise ValueError("epochs y early_stopping_patience deben ser enteros positivos.")
-    final_dir = resolve_path(output_dir or f"models/{country}/detector/rtdetrv2_s")
+    default_output = "models/canada/detector/candidates/rtdetrv2_s" if country == "canada" else f"models/{country}/detector/rtdetrv2_s"
+    final_dir = resolve_path(output_dir or default_output)
     transformers_dir = final_dir / "transformers"
     openvino_dir = final_dir / "openvino"
     train_dir = resolve_path(run_dir or f"results/runs/{country}/rtdetrv2_s")
@@ -312,14 +314,15 @@ def train_detector(data_dir: str | Path, country: str = "ecuador", model_id: str
     from src.export_openvino import export_openvino_model
     export_openvino_model(transformers_dir, openvino_dir, image_size=640)
     (openvino_dir / "sirap_training.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    save_json(manifest, "results/metrics/entrenamiento_rtdetr.json")
+    metrics_dir = "results/canada/metrics" if country == "canada" else "results/metrics"
+    save_json(manifest, f"{metrics_dir}/entrenamiento_rtdetr.json")
     logger.info("RT-DETRv2-S ajustado y exportado a OpenVINO en %s", openvino_dir)
     return final_dir
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Entrena RT-DETRv2-S y exporta OpenVINO para SIRAP")
-    parser.add_argument("--country", choices=("ecuador", "usa"), default="ecuador")
+    parser.add_argument("--country", choices=("ecuador", "usa", "canada"), default="ecuador")
     parser.add_argument("--data-dir", default=None, help="Carpeta del dataset en formato COCO Detection")
     parser.add_argument("--data-yaml", default=None, help="data.yaml de un dataset YOLO local para convertir")
     parser.add_argument("--convert-yolo", action="store_true", help="Convierte --data-yaml a --output-dir en COCO")
@@ -328,9 +331,9 @@ def main() -> None:
     parser.add_argument("--run-dir", default=None, help="Carpeta de checkpoints temporales del Trainer")
     parser.add_argument("--model-id", default=DEFAULT_MODEL_ID)
     parser.add_argument("--epochs", type=int, default=None,
-                        help="Máximo; por defecto 30 para Ecuador y 50 para USA.")
+                        help="Máximo; por defecto 30 para Ecuador y 50 para USA y Canadá.")
     parser.add_argument("--early-stopping-patience", type=int, default=None,
-                        help="Por defecto 5 para Ecuador y 8 para USA.")
+                        help="Por defecto 5 para Ecuador y 8 para USA y Canadá.")
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--learning-rate", type=float, default=5e-5)
     parser.add_argument("--weight-decay", type=float, default=1e-4)
