@@ -1,0 +1,429 @@
+import csv
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from scripts.canada_annotations_to_coco import convert_annotations
+from src import canada_training_prep as prep
+
+SCENE_HEADER = ["image_file", "split", "source_group", "x", "y", "width", "height"]
+
+
+def write_scene(folder: Path, name: str, seed: int, size=(200, 120)):
+    folder.mkdir(parents=True, exist_ok=True)
+    rng = np.random.default_rng(seed)
+    Image.fromarray(rng.integers(0, 255, (size[1], size[0], 3), dtype=np.uint8)).save(folder / name)
+    return folder / name
+
+
+def write_table(path: Path, rows, header=SCENE_HEADER):
+    with open(path, "w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle, lineterminator="\n")
+        writer.writerow(header)
+        writer.writerows(rows)
+    return path
+
+
+def good_dataset(tmp_path):
+    """Ten train, three valid and three test scenes; one empty scene in train and one in valid."""
+    scenes = tmp_path / "whole_scenes"
+    rows = []
+    for index in range(16):
+        split = "train" if index < 10 else "valid" if index < 13 else "test"
+        name = f"scene_{index:02d}.jpg"
+        write_scene(scenes, name, index)
+        empty = index in (0, 10)
+        rows.append([name, split, f"scene_{index:02d}"] + (["", "", "", ""] if empty else ["20", "30", "60", "25"]))
+    return scenes, write_table(tmp_path / "scenes.csv", rows)
+
+
+def test_missing_table_blocks_and_says_how_to_create_it(tmp_path):
+    report = prep.check_scene_annotations(tmp_path / "nope.csv", tmp_path)
+    assert not report.ready and "does not exist" in report.blocking[0]
+
+
+def test_complete_table_is_ready_and_converts_with_the_repository_converter(tmp_path):
+    scenes, table = good_dataset(tmp_path)
+    report = prep.check_scene_annotations(table, scenes)
+    assert report.ready, report.summary()
+    assert report.per_split["train"] == dict(images=10, boxes=9, negatives=1)
+    assert report.per_split["valid"]["negatives"] == 1
+    summary = convert_annotations(scenes, table, tmp_path / "coco", verify_hashes=True)
+    assert summary["train"]["negative_images"] == 1 and summary["valid"]["negative_images"] == 1
+    payload = json.loads((tmp_path / "coco/train/_annotations.coco.json").read_text())
+    assert len(payload["annotations"]) == 9
+
+
+def test_todo_placeholders_block_and_are_counted_never_treated_as_empty_scenes(tmp_path):
+    scenes, _ = good_dataset(tmp_path)
+    table = prep_template(tmp_path, scenes)
+    report = prep.check_scene_annotations(table, scenes)
+    assert not report.ready
+    assert len(report.unannotated) == 16
+    assert report.per_split["train"]["negatives"] == 0  # a TODO row is not a plate-free scene
+    assert any("TODO" in item for item in report.blocking)
+    with pytest.raises(ValueError, match="no num"):
+        convert_annotations(scenes, table, tmp_path / "coco")
+
+
+def prep_template(tmp_path, scenes):
+    path = tmp_path / "template.csv"
+    prep.ensure_tables(path, scenes, tmp_path / "crops.csv", tmp_path / "crops")
+    return path
+
+
+def test_template_assigns_a_stable_split_and_keeps_a_group_in_one_split(tmp_path):
+    scenes, _ = good_dataset(tmp_path)
+    rows = prep.build_scene_table(scenes)
+    assert {row["split"] for row in rows} <= {"train", "valid", "test"}
+    assert all(row["source_group"] == Path(row["image_file"]).stem for row in rows)
+    assert rows == prep.build_scene_table(scenes)
+    assert prep.default_split("a-vehicle") == prep.default_split("a-vehicle")
+
+
+def test_ensure_tables_never_overwrites_an_edited_table(tmp_path):
+    scenes, _ = good_dataset(tmp_path)
+    (tmp_path / "crops").mkdir()
+    write_scene(tmp_path / "crops", "plate.png", 99, (80, 40))
+    table, crops = tmp_path / "scenes_out.csv", tmp_path / "crops_out.csv"
+    first = prep.ensure_tables(table, scenes, crops, tmp_path / "crops")
+    assert first[table.name].startswith("created") and first[crops.name].startswith("created")
+    table.write_text(table.read_text() + "# edited by hand\n")
+    second = prep.ensure_tables(table, scenes, crops, tmp_path / "crops")
+    assert second[table.name].startswith("kept") and table.read_text().endswith("# edited by hand\n")
+
+
+@pytest.mark.parametrize("edit,expected", [
+    (lambda rows: rows[3].__setitem__(1, "train" if rows[3][1] != "train" else "test"), "more than one split"),
+    (lambda rows: rows[2].__setitem__(3, "1000"), "outside the image"),
+    (lambda rows: rows[2].__setitem__(5, "-4"), "outside the image or with no area"),
+    (lambda rows: rows[2].__setitem__(4, ""), "missing"),
+    (lambda rows: rows[2].__setitem__(2, ""), "no source_group"),
+    (lambda rows: rows[2].__setitem__(1, "holdout"), "needs one split"),
+    (lambda rows: rows[2].__setitem__(0, "missing.jpg"), "not in the scenes folder"),
+])
+def test_each_table_mistake_is_reported_before_training(tmp_path, edit, expected):
+    scenes, table = good_dataset(tmp_path)
+    with open(table, newline="", encoding="utf-8") as handle:
+        rows = list(csv.reader(handle))
+    header, body = rows[0], rows[1:]
+    if expected == "more than one split":  # two photographs of one vehicle placed in different splits
+        body[3][2] = body[4][2] = "same-vehicle"
+        body[3][1], body[4][1] = "train", "valid"
+    else:
+        edit(body)
+    write_table(table, body, header)
+    report = prep.check_scene_annotations(table, scenes)
+    text = report.summary()
+    assert not report.ready and expected in text, text
+
+
+def test_a_split_without_a_plate_free_scene_blocks_training_and_names_both_remedies(tmp_path):
+    scenes, table = good_dataset(tmp_path)
+    with open(table, newline="", encoding="utf-8") as handle:
+        rows = list(csv.reader(handle))
+    for row in rows[1:]:
+        if row[3] == "":
+            row[3:] = ["10", "10", "50", "20"]
+    write_table(table, rows[1:], rows[0])
+    report = prep.check_scene_annotations(table, scenes)
+    text = "\n".join(report.blocking)
+    assert "train has no scene without a plate" in text and "valid has no scene without a plate" in text
+    assert "ADD_PLATE_FREE_NEGATIVES" in text
+
+
+def test_identical_photographs_in_different_splits_are_caught(tmp_path):
+    scenes, table = good_dataset(tmp_path)
+    (scenes / "scene_15.jpg").write_bytes((scenes / "scene_01.jpg").read_bytes())
+    report = prep.check_scene_annotations(table, scenes)
+    assert any("same photograph" in item for item in report.blocking), report.summary()
+
+
+def test_exif_rotation_is_warned_about(tmp_path):
+    scenes, table = good_dataset(tmp_path)
+    image = Image.open(scenes / "scene_02.jpg")
+    exif = image.getexif()
+    exif[274] = 6
+    image.save(scenes / "scene_02.jpg", exif=exif)
+    report = prep.check_scene_annotations(table, scenes)
+    assert report.ready and any("EXIF" in item for item in report.warnings)
+
+
+def test_images_missing_from_the_table_are_reported_not_used(tmp_path):
+    scenes, table = good_dataset(tmp_path)
+    write_scene(scenes, "extra.jpg", 77)
+    report = prep.check_scene_annotations(table, scenes)
+    assert report.ready and any("extra.jpg" in item for item in report.warnings)
+
+
+# ------------------------------------------------------------------------------------------------ proposals
+class FakeDetector:
+    def __init__(self, table):
+        self.table = table
+        self.seen = []
+
+    def detect(self, image, max_detections=5):
+        self.seen.append(image.shape)
+        return [prep.ProposedDetection(*item) for item in self.table.get(image.shape[1], [])]
+
+
+def test_proposals_cover_only_todo_scenes_use_stored_pixels_and_clip_to_the_image(tmp_path):
+    scenes = tmp_path / "scenes"
+    write_scene(scenes, "a.jpg", 1, (200, 120))
+    write_scene(scenes, "b.jpg", 2, (300, 100))  # nothing detected here
+    write_scene(scenes, "done.jpg", 3, (400, 100))
+    table = write_table(tmp_path / "t.csv", [
+        ["a.jpg", "train", "a", "TODO", "TODO", "TODO", "TODO"],
+        ["b.jpg", "train", "b", "TODO", "TODO", "TODO", "TODO"],
+        ["done.jpg", "valid", "done", "5", "5", "20", "10"]])
+    detector = FakeDetector({200: [((-3.4, 10.2, 120.6, 40.1), 0.91), ((10, 10, 20, 20), 0.2)]})
+    proposals = prep.propose_scene_boxes(detector, scenes, table, threshold=0.5)
+    assert proposals == {"a.jpg": [(0, 10, 121, 31, 0.91)]}  # low confidence dropped, box clipped and rounded outward
+    assert all(shape[:2] != (100, 400) for shape in detector.seen)  # the finished scene was not even read
+
+
+def test_accepting_proposals_fills_only_todo_rows_and_keeps_a_backup(tmp_path):
+    scenes, _ = good_dataset(tmp_path)
+    table = write_table(tmp_path / "t.csv", [
+        ["scene_00.jpg", "train", "g0", "TODO", "TODO", "TODO", "TODO"],
+        ["scene_01.jpg", "train", "g1", "TODO", "TODO", "TODO", "TODO"],
+        ["scene_02.jpg", "valid", "g2", "7", "8", "9", "10"]])
+    original = table.read_text()
+    result = prep.accept_proposals(table, {"scene_00.jpg": [(1, 2, 30, 12, 0.9), (50, 5, 40, 20, 0.7)],
+                                           "scene_02.jpg": [(99, 99, 1, 1, 0.9)]})
+    assert result == {"images_filled": 1, "boxes_written": 2, "images_left_todo": 1}
+    rows = list(csv.DictReader(open(table, encoding="utf-8")))
+    assert [(r["image_file"], r["x"]) for r in rows] == [("scene_00.jpg", "1"), ("scene_00.jpg", "50"),
+                                                         ("scene_01.jpg", "TODO"), ("scene_02.jpg", "7")]
+    assert (tmp_path / "t.before_proposals.csv").read_text() == original
+    prep.accept_proposals(table, {})  # a second call keeps the first backup
+    assert (tmp_path / "t.before_proposals.csv").read_text() == original
+
+
+def test_write_proposals_is_a_plain_record(tmp_path):
+    path = prep.write_proposals(tmp_path / "out/p.csv", {"b.jpg": [(1, 2, 3, 4, 0.5)], "a.jpg": [(5, 6, 7, 8, 0.25)]})
+    lines = path.read_text().splitlines()
+    assert lines[0] == "image_file,x,y,width,height,confidence" and lines[1].startswith("a.jpg,5")
+
+
+# ------------------------------------------------------------------------------- synthetic plate-free scenes
+def test_plate_free_scenes_paint_over_the_plate_and_stay_with_their_source_split(tmp_path):
+    scenes, table = good_dataset(tmp_path)
+    with open(table, newline="", encoding="utf-8") as handle:
+        rows = list(csv.reader(handle))
+    for row in rows[1:]:
+        if row[3] == "":
+            row[3:] = ["10", "10", "50", "20"]
+    write_table(table, rows[1:], rows[0])
+    assert any("no scene without a plate" in item for item in prep.check_scene_annotations(table, scenes).blocking)
+    made = prep.make_plate_free_scenes(table, scenes)
+    assert len(made) == 4 and all(name.startswith("synthetic_negatives/") and "__noplate" in name for name in made)
+    report = prep.check_scene_annotations(table, scenes)
+    assert report.ready, report.summary()
+    assert report.per_split["train"]["negatives"] == 2 and report.per_split["valid"]["negatives"] == 2
+    assert prep.make_plate_free_scenes(table, scenes) == []  # running it again adds nothing
+    summary = convert_annotations(scenes, table, tmp_path / "coco2", verify_hashes=True)
+    assert summary["train"]["negative_images"] == 2
+
+
+# --------------------------------------------------------------------------------------------- crop references
+def write_crops(tmp_path, rows):
+    crops = tmp_path / "crops"
+    crops.mkdir(exist_ok=True)
+    for row in rows:
+        if not (crops / row[0]).exists():
+            write_scene(crops, row[0], 5, (80, 40))
+    return crops, write_table(tmp_path / "crops.csv", rows, list(prep.CROP_COLUMNS))
+
+
+def test_jurisdiction_code_accepts_codes_english_and_french_names():
+    assert [prep.jurisdiction_code(x) for x in ("ON", "Ontario", "QUEBEC", "Québec", "Île-du-Prince-Édouard", "NWT",
+                                                 "Terre-Neuve-et-Labrador", "nova scotia", "Yukon")] == \
+        ["ON", "ON", "QC", "QC", "PE", "NT", "NL", "NS", "YT"]
+    assert prep.jurisdiction_code("Texas") is None and prep.jurisdiction_code("") is None
+
+
+def test_every_province_and_territory_resolves_from_each_printed_name():
+    from src.canada_jurisdiction import PRINTED_NAMES
+    from src.countries import CANADA_JURISDICTIONS
+    assert set(PRINTED_NAMES) == set(CANADA_JURISDICTIONS) and len(CANADA_JURISDICTIONS) == 13
+    for code, names in PRINTED_NAMES.items():
+        for name in names:
+            assert prep.jurisdiction_code(name) == code
+
+
+def test_crop_references_skip_untyped_illegible_and_duplicate_rows_and_report_gaps(tmp_path):
+    crops, table = write_crops(tmp_path, [
+        ["a.png", "abcd 123", "Ontario", "yes", ""],
+        ["b.png", "", "", "", ""],                       # nothing typed yet
+        ["c.png", "XYZ", "", "no", ""],                  # illegible
+        ["d.png", "AAA 111", "Quebec", "", "exact duplicate of a.png"],
+        ["e.png", "", "British Columbia", "", ""]])
+    rows, report = prep.read_crop_references(table, crops)
+    assert rows == [dict(image_file="a.png", serial_gt="ABCD123", jurisdiction_gt="ON"),
+                    dict(image_file="e.png", serial_gt="", jurisdiction_gt="BC")]
+    assert report.ready and report.listed == 5 and report.scored == 2
+    assert report.known_serials == 1 and report.known_jurisdictions == 2
+    text = report.summary()
+    assert "ON 1" in text and "BC 1" in text and "AB" in text.split("no reference crop")[1]
+
+
+def test_crop_reference_problems_block(tmp_path):
+    crops, table = write_crops(tmp_path, [["a.png", "ABC", "Texas", "", ""], ["b.png", "", "", "", ""]])
+    (crops / "b.png").unlink()
+    _, report = prep.read_crop_references(table, crops)
+    assert not report.ready
+    text = "\n".join(report.problems)
+    assert "not in the crops folder" in text and "Texas" in text
+    _, empty = prep.read_crop_references(tmp_path / "missing.csv", crops)
+    assert not empty.ready and "does not exist" in empty.problems[0]
+    crops2, table2 = write_crops(tmp_path / "x" if (tmp_path / "x").mkdir() is None else tmp_path, [["z.png", "", "", "", ""]])
+    _, nothing = prep.read_crop_references(table2, crops2)
+    assert not nothing.ready and "no crop has plate text or a province typed" in nothing.problems[0]
+
+
+def test_ocr_scoring_keeps_serial_and_province_apart_and_never_counts_unread_as_correct():
+    references = [dict(image_file="a", serial_gt="ABC123", jurisdiction_gt="ON"),
+                  dict(image_file="b", serial_gt="XYZ789", jurisdiction_gt="QC"),
+                  dict(image_file="c", serial_gt="", jurisdiction_gt="BC"),
+                  dict(image_file="d", serial_gt="QQ11", jurisdiction_gt="")]
+    predictions = {"a": dict(serial="abc-123", jurisdiction="ON"),
+                   "b": dict(serial="XYZ780", jurisdiction="ON"),   # wrong digit, wrong province
+                   "c": dict(serial="", jurisdiction=None)}          # province not read
+    result = prep.score_crop_ocr(references, predictions)
+    assert result["serial"] == dict(references=3, exact=1, accuracy=1 / 3, character_errors=0 + 1 + 4)
+    juris = result["jurisdiction"]
+    assert (juris["references"], juris["correct"], juris["wrong"], juris["unread"]) == (3, 1, 1, 1)
+    assert juris["accuracy"] == pytest.approx(1 / 3) and juris["precision_when_read"] == pytest.approx(1 / 2)
+    assert result["per_province"]["QC"] == dict(references=1, correct=0, wrong=1, unread=0)
+    assert "AB" in result["provinces_without_references"] and "ON" not in result["provinces_without_references"]
+
+
+def test_scoring_with_nothing_to_score_does_not_divide_by_zero():
+    result = prep.score_crop_ocr([], {})
+    assert result["serial"]["accuracy"] is None and result["jurisdiction"]["precision_when_read"] is None
+
+
+# ------------------------------------------------------------------------------------------ external COCO export
+def write_coco(folder: Path, categories, annotations, images=3):
+    folder.mkdir(parents=True, exist_ok=True)
+    payload = {"images": [{"id": i, "file_name": f"i{i}.jpg", "width": 100, "height": 50} for i in range(images)],
+               "annotations": annotations, "categories": categories}
+    (folder / "_annotations.coco.json").write_text(json.dumps(payload))
+
+
+def test_roboflow_style_export_becomes_one_class_and_keeps_its_original(tmp_path):
+    parent = {"id": 0, "name": "license-plates", "supercategory": "none"}
+    child = {"id": 1, "name": "plate", "supercategory": "license-plates"}
+    for split in ("train", "valid", "test"):
+        write_coco(tmp_path / split, [parent, child],
+                   [{"id": 1, "image_id": 0, "category_id": 1, "bbox": [1, 2, 3, 4], "area": 12, "iscrowd": 0}])
+    summary = prep.normalise_coco_export(tmp_path)
+    assert summary["train"] == dict(images=3, boxes=1, negatives=2, rewritten=True)
+    payload = json.loads((tmp_path / "train/_annotations.coco.json").read_text())
+    assert [c["name"] for c in payload["categories"]] == ["license_plate"] and payload["annotations"][0]["category_id"] == 1
+    assert (tmp_path / "train/_annotations.coco.json.original").exists()
+    again = prep.normalise_coco_export(tmp_path)
+    assert again["train"]["rewritten"] is False  # nothing left to change; the original is not overwritten
+
+
+def test_export_with_two_real_classes_is_refused(tmp_path):
+    cats = [{"id": 1, "name": "plate"}, {"id": 2, "name": "car"}]
+    for split in ("train", "valid", "test"):
+        write_coco(tmp_path / split, cats, [
+            {"id": 1, "image_id": 0, "category_id": 1, "bbox": [1, 2, 3, 4]},
+            {"id": 2, "image_id": 1, "category_id": 2, "bbox": [1, 2, 3, 4]}])
+    with pytest.raises(ValueError, match="one class"):
+        prep.normalise_coco_export(tmp_path)
+
+
+def test_export_missing_a_split_says_which(tmp_path):
+    write_coco(tmp_path / "train", [{"id": 1, "name": "plate"}], [])
+    with pytest.raises(FileNotFoundError, match="valid"):
+        prep.normalise_coco_export(tmp_path)
+
+
+def test_valid_folder_may_be_called_val(tmp_path):
+    for split in ("train", "val", "test"):
+        write_coco(tmp_path / split, [{"id": 5, "name": "plate"}],
+                   [{"id": 1, "image_id": 0, "category_id": 5, "bbox": [1, 2, 3, 4]}])
+    assert prep.normalise_coco_export(tmp_path)["valid"]["boxes"] == 1
+
+
+def test_small_crops_load_without_the_upload_size_floor(tmp_path):
+    path = write_scene(tmp_path, "tiny.png", 3, (90, 45))
+    pixels = prep.load_crop_rgb(path)
+    assert pixels.shape == (45, 90, 3) and pixels.dtype == np.uint8
+
+
+def test_crops_missing_from_the_table_are_noted_not_scored(tmp_path):
+    crops, table = write_crops(tmp_path, [["a.png", "ABC123", "Ontario", "", ""]])
+    write_scene(crops, "new.png", 8, (80, 40))
+    rows, report = prep.read_crop_references(table, crops)
+    assert report.ready and len(rows) == 1 and any("new.png" in note for note in report.warnings)
+    assert "note:" in report.summary()
+
+
+# ----------------------------------------------------------------------------------------- notebook wiring
+NOTEBOOK = Path(__file__).resolve().parents[1] / "notebooks/canada/sirap_backend_canada.ipynb"
+
+
+def notebook_cells():
+    cells = json.loads(NOTEBOOK.read_text(encoding="utf-8"))["cells"]
+    return {cell["id"]: "".join(cell["source"]) for cell in cells}, [cell["id"] for cell in cells]
+
+
+def test_one_switch_drives_the_whole_canada_run():
+    sources, order = notebook_cells()
+    switches = sources["usa-seed2-003"]
+    assert "RUN_CANADA_TRAINING = os.environ.get('SIRAP_CANADA_TRAIN','1') == '1'" in switches
+    assert "RUN_RESEARCH_WORKFLOW = RUN_CANADA_TRAINING" in switches
+    assert "INSTALL_RESEARCH_DEPENDENCIES = RUN_CANADA_TRAINING" in switches
+    assert "RUN_INTERNAL_HOLDOUT = False" in switches
+    assert "RUN_FINAL_TRAINING = RUN_CANADA_TRAINING" in sources["usa-seed2-026"]
+    assert "(not USE_EXTERNAL_COCO) and SCENE_INPUTS_READY" in sources["usa-seed2-013"]
+    assert "RUN_COCO_CONVERSION = False" not in "\n".join(sources.values())
+    assert "RUN_RESEARCH_WORKFLOW = False" not in switches
+
+
+def test_inputs_are_checked_before_conversion_and_training_and_the_check_stops_the_run():
+    sources, order = notebook_cells()
+    check = sources["canada-training-inputs-check"]
+    assert order.index("canada-training-inputs-check") < order.index("usa-seed2-013") < order.index("usa-seed2-026")
+    assert order.index("canada-drive-images-load") < order.index("canada-training-inputs")
+    for needed in ("prep.ensure_tables", "prep.check_scene_annotations", "raise RuntimeError", "GPU_AVAILABLE", "SCENE_INPUTS_READY"):
+        assert needed in check
+    assert "ACCEPT_PROPOSED_BOXES" in check and "proposals" in check
+    training = sources["usa-seed2-026"]
+    assert "from src.train import train_detector" in training and "from src.evaluate import evaluate_detector" in training
+
+
+def test_section_6_is_off_by_default_and_only_runs_when_asked():
+    sources, _ = notebook_cells()
+    holdout = sources["usa-seed2-015"]
+    assert holdout.startswith("if RUN_RESEARCH_WORKFLOW and RUN_INTERNAL_HOLDOUT:")
+    assert "MINIMUM_TEST_IMAGES = 400" in holdout  # unchanged for anyone who turns it on
+
+
+def test_crop_ocr_section_scores_serial_and_province_apart_and_accepts_small_crops():
+    sources, order = notebook_cells()
+    cell = sources["canada-crop-ocr-run"]
+    assert order.index("canada-crop-ocr-run") > order.index("usa-seed2-049")
+    for needed in ("read_canada_jurisdiction", "PlateReader(OCR_MODEL_NAME)", "prep.load_crop_rgb", "prep.score_crop_ocr", "prep.read_crop_references"):
+        assert needed in cell
+    assert "load_image(" not in cell  # the app's loader refuses crops under 160 px
+    assert "RUN_CANADA_OCR_CHECK" in cell
+
+
+def test_every_code_cell_still_compiles_and_ids_are_unique():
+    import ast
+    cells = json.loads(NOTEBOOK.read_text(encoding="utf-8"))["cells"]
+    ids = [cell["id"] for cell in cells]
+    assert len(ids) == len(set(ids))
+    for cell in cells:
+        if cell["cell_type"] == "code":
+            ast.parse("".join(cell["source"]))
+            assert cell["outputs"] == [] and cell["execution_count"] is None
