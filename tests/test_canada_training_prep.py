@@ -427,3 +427,77 @@ def test_every_code_cell_still_compiles_and_ids_are_unique():
         if cell["cell_type"] == "code":
             ast.parse("".join(cell["source"]))
             assert cell["outputs"] == [] and cell["execution_count"] is None
+
+
+# ------------------------------------------------------------------- plate-free images in a COCO export
+def coco_export(tmp_path, negatives=None, per_split=12):
+    """A Roboflow-style export: images sit next to the annotation file; ``negatives`` maps split -> real empty images."""
+    negatives = negatives or {}
+    cats = [{"id": 0, "name": "license-plates", "supercategory": "none"}, {"id": 1, "name": "plate", "supercategory": "license-plates"}]
+    for split in ("train", "valid", "test"):
+        folder = tmp_path / split
+        images, annotations = [], []
+        for index in range(per_split):
+            name = f"{split}_{index:02d}.jpg"
+            write_scene(folder, name, hash((split, index)) % 1000, (160, 100))
+            images.append({"id": index, "file_name": name, "width": 160, "height": 100})
+            if index >= negatives.get(split, 0):
+                annotations.append({"id": index + 1, "image_id": index, "category_id": 1, "bbox": [40, 30, 50, 20], "area": 1000, "iscrowd": 0})
+        (folder / "_annotations.coco.json").write_text(json.dumps(
+            {"images": images, "annotations": annotations, "categories": cats}))
+    return tmp_path
+
+
+def test_export_without_any_empty_image_blocks_and_names_the_remedy(tmp_path):
+    report, made = prep.check_coco_export(coco_export(tmp_path))
+    text = "\n".join(report.blocking)
+    assert not report.ready and made == []
+    assert "train has no image without a plate" in text and "valid has no image without a plate" in text
+    assert "SIRAP_CANADA_SYNTH_NEGATIVES=1" in text
+    assert report.per_split["train"] == dict(images=12, boxes=12, negatives=0)
+
+
+def test_plate_free_images_are_added_to_the_export_only_for_the_shortfall(tmp_path):
+    export = coco_export(tmp_path, negatives={"valid": 2})  # valid already has two real empty images
+    report, made = prep.check_coco_export(export, add_plate_free=True)
+    assert report.ready, report.summary()
+    assert sorted(m.split("/")[0] for m in made) == ["train", "train"]  # two for train, none for valid
+    assert report.per_split["train"]["negatives"] == 2 and report.per_split["valid"]["negatives"] == 2
+    payload = json.loads((export / "train/_annotations.coco.json").read_text())
+    new = [i for i in payload["images"] if "__noplate" in i["file_name"]]
+    assert len(new) == 2 and all((export / "train" / i["file_name"]).is_file() for i in new)
+    assert all(a["image_id"] not in {i["id"] for i in new} for a in payload["annotations"])
+    assert len({i["id"] for i in payload["images"]}) == len(payload["images"])
+    assert (export / "train/_annotations.coco.json.original").exists()
+    again_report, again = prep.check_coco_export(export, add_plate_free=True)
+    assert again == [] and again_report.ready  # running it again adds nothing
+
+
+def test_painted_scene_has_no_plate_left_and_keeps_the_rest_of_the_picture(tmp_path):
+    export = coco_export(tmp_path)
+    source = np.asarray(Image.open(export / "train/train_00.jpg").convert("RGB")).astype(int)
+    prep.add_plate_free_to_coco(export)
+    painted = np.asarray(Image.open(export / "train/train_00__noplate.jpg").convert("RGB")).astype(int)
+    assert painted.shape == source.shape
+    outside = np.ones(source.shape[:2], bool)
+    outside[20:60, 30:100] = False  # box 40,30,50,20 plus the margin the painter adds
+    assert np.abs(painted - source)[outside].mean() < 12  # jpeg noise only
+    assert np.abs(painted - source)[35:45, 50:80].mean() > 5  # the plate area was really replaced
+
+
+def test_split_names_and_unusable_exports_are_reported_not_raised(tmp_path):
+    report, _ = prep.check_coco_export(tmp_path / "nowhere")
+    assert not report.ready and "COCO file" in report.blocking[0]
+    cats = [{"id": 1, "name": "plate"}, {"id": 2, "name": "car"}]
+    for split in ("train", "valid", "test"):
+        write_coco(tmp_path / "two" / split, cats, [{"id": 1, "image_id": 0, "category_id": 1, "bbox": [1, 2, 3, 4]},
+                                                   {"id": 2, "image_id": 1, "category_id": 2, "bbox": [1, 2, 3, 4]}])
+    report, _ = prep.check_coco_export(tmp_path / "two")
+    assert not report.ready and "one class" in report.blocking[0]
+
+
+def test_notebook_checks_an_external_export_before_training_and_makes_negatives_by_default():
+    sources, _ = notebook_cells()
+    assert "ADD_PLATE_FREE_NEGATIVES = os.environ.get('SIRAP_CANADA_SYNTH_NEGATIVES','1') == '1'" in sources["usa-seed2-003"]
+    check = sources["canada-training-inputs-check"]
+    assert "prep.check_coco_export" in check and "add_plate_free=ADD_PLATE_FREE_NEGATIVES" in check
