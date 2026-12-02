@@ -237,6 +237,18 @@ def accept_proposals(csv_path: Path | str, proposals: dict[str, list[tuple]]) ->
 
 
 # ---------------------------------------------------------------------------- synthetic plate-free scenes (opt in)
+def _paint_over(pixels: np.ndarray, boxes: list[tuple[float, float, float, float]]) -> np.ndarray:
+    """Fill the boxes (x, y, width, height), with a margin, from the surrounding pixels."""
+    import cv2
+
+    mask = np.zeros(pixels.shape[:2], np.uint8)
+    for x, y, width, height in boxes:
+        x, y, width, height = int(x), int(y), int(width), int(height)
+        pad = max(2, int(.08 * max(width, height)))
+        mask[max(0, y - pad):y + height + pad, max(0, x - pad):x + width + pad] = 255
+    return cv2.inpaint(np.ascontiguousarray(pixels), mask, 5, cv2.INPAINT_TELEA)
+
+
 def make_plate_free_scenes(csv_path: Path | str, scenes_dir: Path | str, *, wanted: dict[str, int] | None = None) -> list[str]:
     """Make sure each split has at least ``wanted[split]`` plate-free scenes, adding only the shortfall.
 
@@ -244,8 +256,6 @@ def make_plate_free_scenes(csv_path: Path | str, scenes_dir: Path | str, *, want
     They are marked by the file name (``__noplate``) and live in ``synthetic_negatives/``; they are not independent
     photographs, so real plate-free scenes are better. Returns the file names written.
     """
-    import cv2
-
     csv_path, scenes_dir = Path(csv_path), Path(scenes_dir)
     wanted = wanted or {"train": 2, "valid": 2}
     rows = _read_rows(csv_path, SCENE_COLUMNS)
@@ -271,12 +281,7 @@ def make_plate_free_scenes(csv_path: Path | str, scenes_dir: Path | str, *, want
                 continue
             with Image.open(scenes_dir / image_file) as image:
                 pixels = np.asarray(image.convert("RGB")).copy()
-            mask = np.zeros(pixels.shape[:2], np.uint8)
-            for row in positives[image_file]:
-                x, y, width, height = (int(float(row[key])) for key in BOX)
-                pad = max(2, int(.08 * max(width, height)))
-                mask[max(0, y - pad):y + height + pad, max(0, x - pad):x + width + pad] = 255
-            pixels = cv2.inpaint(pixels, mask, 5, cv2.INPAINT_TELEA)
+            pixels = _paint_over(pixels, [tuple(float(row[key]) for key in BOX) for row in positives[image_file]])
             target = scenes_dir / target_name
             target.parent.mkdir(parents=True, exist_ok=True)
             Image.fromarray(pixels).save(target, quality=92)
@@ -552,3 +557,79 @@ def normalise_coco_export(data_dir: Path | str) -> dict[str, dict]:
         summary[split] = dict(images=len(payload.get("images", [])), boxes=len(payload.get("annotations", [])),
                               negatives=sum(int(i["id"]) not in boxed for i in payload.get("images", [])), rewritten=changed)
     return summary
+
+
+def add_plate_free_to_coco(data_dir: Path | str, wanted: dict[str, int] | None = None) -> list[str]:
+    """Same idea as ``make_plate_free_scenes`` for a COCO export: top up each split's images without a box.
+
+    Real images without a box already count, so only the shortfall is made. Each new image is an annotated one with
+    its plates painted over, saved next to its source (``*__noplate.jpg``) in the same split and added to the
+    annotation file without a box. The first time a file changes, the original is kept as ``*.original``.
+    """
+    root = Path(data_dir)
+    wanted = wanted or {"train": 2, "valid": 2}
+    made: list[str] = []
+    for split, minimum in wanted.items():
+        path = _coco_file(root, split)
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        boxes: dict[int, list] = {}
+        for annotation in payload.get("annotations", []):
+            boxes.setdefault(int(annotation["image_id"]), []).append(annotation["bbox"])
+        images = payload.get("images", [])
+        shortfall = minimum - sum(int(image["id"]) not in boxes for image in images)
+        existing = {image["file_name"] for image in images}
+        next_id = max((int(image["id"]) for image in images), default=0) + 1
+        changed = False
+        for image in sorted((i for i in images if int(i["id"]) in boxes), key=lambda i: i["file_name"]):
+            if shortfall <= 0:
+                break
+            source = path.parent / image["file_name"]
+            name = f"{Path(image['file_name']).with_suffix('').as_posix()}{NEGATIVE_SUFFIX}.jpg"
+            if not source.is_file() or name in existing:
+                continue
+            with Image.open(source) as opened:
+                pixels = np.asarray(opened.convert("RGB")).copy()
+            pixels = _paint_over(pixels, [tuple(box) for box in boxes[int(image["id"])]])
+            Image.fromarray(pixels).save(path.parent / name, quality=92)
+            payload["images"].append({"id": next_id, "file_name": name, "width": pixels.shape[1], "height": pixels.shape[0]})
+            next_id += 1
+            shortfall -= 1
+            changed = True
+            made.append(f"{split}/{name}")
+        if changed:
+            backup = path.with_name(path.name + ".original")
+            if not backup.exists():
+                shutil.copy2(path, backup)
+            path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    return made
+
+
+def check_coco_export(data_dir: Path | str, *, add_plate_free: bool = False) -> tuple[SceneReport, list[str]]:
+    """The checks of ``check_scene_annotations`` for a COCO export, after reducing it to one plate class.
+
+    Returns the report and the plate-free images made (only when ``add_plate_free``).
+    """
+    report, made = SceneReport(), []
+    try:
+        counts = normalise_coco_export(data_dir)
+        if add_plate_free:
+            made = add_plate_free_to_coco(data_dir)
+            if made:
+                counts = normalise_coco_export(data_dir)
+    except (FileNotFoundError, ValueError) as error:
+        report.blocking.append(str(error))
+        return report, made
+    for split, stats in counts.items():
+        report.per_split[split] = dict(images=stats["images"], boxes=stats["boxes"], negatives=stats["negatives"])
+        report.images += stats["images"]
+    for split, minimum in MINIMUM_IMAGES.items():
+        if report.per_split[split]["images"] < minimum:
+            report.blocking.append(f"{split} has {report.per_split[split]['images']} image(s); at least {minimum} are needed")
+    for split, minimum in MINIMUM_NEGATIVES.items():
+        if report.per_split[split]["negatives"] < minimum:
+            report.blocking.append(
+                f"{split} has no image without a plate: add real plate-free photographs to the export or set "
+                "ADD_PLATE_FREE_NEGATIVES (SIRAP_CANADA_SYNTH_NEGATIVES=1) to make synthetic ones")
+    if all(not stats["boxes"] for stats in counts.values()):
+        report.blocking.append("the export has no plate boxes at all")
+    return report, made
