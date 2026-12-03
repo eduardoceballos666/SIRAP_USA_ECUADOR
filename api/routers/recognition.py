@@ -19,7 +19,7 @@ from api.deps import current_user, get_barrier, get_config, get_store, get_pipel
 from src.access_control import AccessDecision, decide_access, decide_regional_access
 from src.plate_identity import normalize_identity, public_plate_record
 from api.recognition_evidence import evidence_store
-from api.providers import canada_registry, usa_jdpower
+from api.providers import canada_registry, canada_vehicle_api, usa_jdpower
 from src.countries import REGISTRY_PREFIXES
 from src.data_processing import ImageLimits, ImageValidationError, load_image, normalize_plate
 from src.storage import StorageError
@@ -105,6 +105,25 @@ def _store_lookup(request_id: str, value: dict) -> None:
             if old.get("_created_at", 0) < cutoff:
                 _VEHICLE_LOOKUPS.pop(old_id, None)
         _VEHICLE_LOOKUPS[request_id] = {**value, "_created_at": time.monotonic()}
+
+
+def _load_ca_vehicle_details(request_id: str, serial: str, province: str, base: dict) -> None:
+    """Completa una consulta de Canadá: registro local (en ``base``) más RegCheck o CarsXE si responden.
+
+    Lo que el operador guardó en el registro local prevalece; el servicio externo completa lo que falte.
+    """
+    fuentes = dict(base["fuentes"])
+    vehiculo = dict(base["vehiculo"])
+    try:
+        record = canada_vehicle_api.lookup(serial, province, get_config("canada"))
+        fuentes["externa"] = "encontrado" if record["lookup_status"] == "found" else record["lookup_status"]
+        fuentes["proveedor"] = record["provider"]
+        externos = canada_vehicle_api.vehicle_fields(record)
+        vehiculo = {**externos, **{key: value for key, value in vehiculo.items() if value not in (None, "")}}
+    except Exception:
+        logger.exception("No se pudo consultar el servicio de vehículos de Canadá (%s)", province)
+        fuentes["externa"] = "error"
+    _store_lookup(request_id, {**base, "estado": "completado", "vehiculo": vehiculo, "fuentes": fuentes})
 
 
 def _load_us_vehicle_details(request_id: str, serial: str, state: str, base: dict) -> None:
@@ -237,8 +256,20 @@ def start_vehicle_data_lookup(body: schemas.VerifyIn, background_tasks: Backgrou
     identity=_identity(body.placa,body.country,body.jurisdiction)
     plate=identity.serial
     if body.country == 'canada':
+        # Canadian plates go to RegCheck or CarsXE when vehicle_lookup is on in config/countries/canada.yaml and a
+        # credential is set (SIRAP_REGCHECK_USERNAME, SIRAP_CARSXE_API_KEY); otherwise only the local registry is read.
         request_id = str(uuid.uuid4())
-        _store_lookup(request_id, canada_registry.lookup(identity, get_store()))
+        base = canada_registry.lookup(identity, get_store())
+        config = get_config('canada')
+        if not canada_vehicle_api.lookup_switched_on(config):
+            base['fuentes']['externa'] = 'desactivado'
+        elif not identity.jurisdiction or not canada_vehicle_api.usable_providers(config):
+            base['fuentes']['externa'] = 'sin_credenciales' if identity.jurisdiction else 'invalid_input'
+        else:
+            _store_lookup(request_id, {**base, 'estado': 'consultando'})
+            background_tasks.add_task(_load_ca_vehicle_details, request_id, plate, identity.jurisdiction, base)
+            return {'request_id': request_id, 'estado': 'consultando', 'placa': plate}
+        _store_lookup(request_id, base)
         return {'request_id': request_id, 'estado': 'completado', 'placa': plate}
     if body.country=='usa':
         # U.S. plates never go to SRI. They go to J.D. Power only when vehicle_lookup.enabled is true in

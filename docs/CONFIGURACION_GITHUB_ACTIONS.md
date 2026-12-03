@@ -20,6 +20,7 @@ En **Settings → Secrets and variables → Actions → New repository secret**:
 | `HF_TOKEN` | Publicar en el Space (permiso de escritura) y **leer el repositorio de modelos privado** con el detector. El script lo guarda también como secreto del Space `SIRAP_USA_MODEL_TOKEN`, con el que la aplicación descarga el checkpoint al iniciar. |
 | `SIRAP_JWT_SECRET` | Firmar las sesiones de la API; se guarda también como secreto del Space. |
 | `SIRAP_DEMO_PASSWORD` | Contraseña de las cuentas de demostración; se guarda también como secreto del Space. |
+| `SIRAP_REGCHECK_USERNAME` / `SIRAP_CARSXE_API_KEY` | Opcionales. Credenciales de RegCheck y CarsXE para los datos de vehículos canadienses por placa y provincia; se guardan como secretos del Space. Sin ellas, Canadá solo lee el registro local. |
 | `SIRAP_DATA_GITHUB_TOKEN` | Acceso al repositorio privado de datos (`eduardoceballos666/SIRAP_datos_privados`). El script comprueba que el repositorio sea privado y que existan los seis CSV antes de publicar, para no desplegar nunca con datos vacíos o antiguos. |
 
 No guardes estos valores en el código ni en la documentación.

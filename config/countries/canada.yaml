@@ -34,5 +34,10 @@ plates:
   normalization: "uppercase_alphanumeric"
 
 vehicle_lookup:
-  provider: "local_registry"
-  external_lookup: false
+  provider: "regcheck_carsxe"
+  enabled: true
+  # Tried in this order; one whose credential is not set is skipped, and the next one is asked when one finds
+  # nothing or refuses. Credentials only as secrets: SIRAP_REGCHECK_USERNAME (RegCheck CheckCanada) and
+  # SIRAP_CARSXE_API_KEY (CarsXE plate decoder). With neither set, only the local registry is read.
+  providers: ["regcheck", "carsxe"]
+  notes: "Paid lookups by plate and province code; they return the vehicle, never its owner. A found plate is cached for a week. Set enabled to false to read only the local registry."

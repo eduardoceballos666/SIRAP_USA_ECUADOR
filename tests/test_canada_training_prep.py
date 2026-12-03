@@ -504,3 +504,14 @@ def test_notebook_checks_an_external_export_before_training_and_makes_negatives_
     assert "ADD_PLATE_FREE_NEGATIVES = os.environ.get('SIRAP_CANADA_SYNTH_NEGATIVES','1') == '1'" in sources["usa-seed2-003"]
     check = sources["canada-training-inputs-check"]
     assert "prep.check_coco_export" in check and "add_plate_free=ADD_PLATE_FREE_NEGATIVES" in check
+
+
+def test_vehicle_lookup_section_uses_the_app_module_and_only_the_test_plate_by_default():
+    sources, order = notebook_cells()
+    cell = sources["canada-vehicle-lookup-run"]
+    assert order.index("canada-crop-ocr-run") < order.index("canada-vehicle-lookup-run")
+    assert "from api.providers import canada_vehicle_api as vehicle_api" in cell
+    assert "wanted = [vehicle_api.TEST_PLATE]" in cell
+    assert "os.environ.get('SIRAP_CANADA_LOOKUP_READ_PLATES', '0') == '1'" in cell
+    assert "(province, plate) in already" in cell  # a plate in the private table is never paid for twice
+    assert "print(LOOKUP_ENV" not in cell and "ServiceOntario" not in "\n".join(sources.values())

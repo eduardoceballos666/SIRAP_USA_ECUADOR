@@ -65,6 +65,8 @@ Las herramientas de compilación (Vite, Tailwind CSS, `lightningcss` [MPL-2.0]) 
 
 - **J.D. Power (consulta de valor de vehículos de EE. UU.)** (`api/providers/usa_jdpower.py`): consulta una página pública con un navegador automatizado. Sus condiciones de uso **no se pudieron revisar** y podrían prohibir la consulta automatizada ni su uso comercial. Antes de una versión comercial debe obtenerse permiso por escrito o desactivarse la función.
 
+- **RegCheck (`CheckCanada`) y CarsXE (decodificador de placas)** (`api/providers/canada_vehicle_api.py`): servicios de pago que reciben la placa y el código de provincia o territorio de un vehículo canadiense y devuelven sus datos (marca, modelo, año, VIN, carrocería, motor), nunca los del propietario. Solo se usan con credenciales propias (`SIRAP_REGCHECK_USERNAME`, `SIRAP_CARSXE_API_KEY`) y bajo las condiciones de cada servicio, que **no se revisaron** aquí; revíselas, en particular sobre uso comercial y conservación de datos, antes de una versión comercial. La placa sale del servidor hacia esos servicios cada vez que se consulta.
+
 ## Fuentes tipográficas de los manuales
 
 Los PDF de `docs/manual/` se generan con las fuentes Inter (SIL Open Font License 1.1) y DejaVu Sans Mono (licencia libre de Bitstream Vera/DejaVu). Ambas permiten incrustarse en documentos.

@@ -69,6 +69,10 @@ def test_canada_app_session_registry_receipts_and_history(db, monkeypatch):
     def forbidden(*args):
         pytest.fail("Canadian flows called an external vehicle provider or opened a barrier")
     monkeypatch.setattr(recognition.usa_jdpower, "lookup", forbidden)
+    # No RegCheck or CarsXE credential here, so no Canadian lookup may leave the server.
+    for name in ("SIRAP_REGCHECK_USERNAME", "REGCHECK_USERNAME", "SIRAP_CARSXE_API_KEY", "CARSXE_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(recognition.canada_vehicle_api, "default_fetch", forbidden)
     monkeypatch.setattr(recognition, "_query_sri", forbidden)
     monkeypatch.setattr(recognition, "get_barrier", lambda: SimpleNamespace(simulated=True, open=forbidden))
     detector = SimpleNamespace(is_model=True, name="test shared detector")
@@ -106,6 +110,7 @@ def test_canada_app_session_registry_receipts_and_history(db, monkeypatch):
         started = client.post("/api/plates/vehicle-data", json=base, headers=ca).json()
         lookup = "/api/plates/vehicle-data/" + started["request_id"]
         assert client.get(lookup, headers=ca).json()["vehiculo"]["modelo"] == "CA:ON:DEMO123"
+        assert client.get(lookup, headers=ca).json()["fuentes"]["externa"] == "sin_credenciales"
         assert client.get(lookup, headers=us).status_code == 404
         for i, color in enumerate(("red", "blue")):
             image = BytesIO()

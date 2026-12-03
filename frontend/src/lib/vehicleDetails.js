@@ -46,6 +46,35 @@ export function usaVehicleDetails({ lookup, vehicle, jurisdiction, plate } = {})
   }
 }
 
+// Canada: why RegCheck or CarsXE gave no data, by `fuentes.externa` of /api/plates/vehicle-data
+// (statuses of api/providers/canada_vehicle_api.py). Each message ends by saying that the local data is shown.
+const CANADA_FAILURES = [
+  [/^sin_credenciales$/, 'La consulta a RegCheck y CarsXE no tiene credenciales configuradas; se muestran los datos locales disponibles.'],
+  [/^not_found$/, 'RegCheck y CarsXE no encontraron esta placa en esta provincia; revise ambas. Se muestran los datos locales disponibles.'],
+  [/^access_denied$/, 'El servicio de datos del vehículo rechazó las credenciales; se muestran los datos locales disponibles.'],
+  [/^no_credit$/, 'El servicio de datos del vehículo no tiene créditos disponibles; se muestran los datos locales disponibles.'],
+  [/^rate_limited$/, 'El servicio de datos del vehículo limitó las consultas; inténtelo más tarde. Se muestran los datos locales disponibles.'],
+  [/^invalid_input$/, 'La placa o la provincia no son válidas para consultar los datos del vehículo; se muestran los datos locales disponibles.'],
+]
+
+export function canadaLookupStatus(fuentes = {}) {
+  const external = fuentes?.externa
+  if (external === 'encontrado') {
+    return fuentes.proveedor === 'carsxe' ? 'Datos de CarsXE y del registro local de Canadá.' : 'Datos de RegCheck y del registro local de Canadá.'
+  }
+  if (!external || external === 'desactivado') return 'Consulta al registro local de Canadá completada.'
+  const failure = CANADA_FAILURES.find(([pattern]) => pattern.test(String(external)))
+  return failure ? failure[1] : 'El servicio de datos del vehículo no respondió o devolvió un error; se muestran los datos locales disponibles.'
+}
+
+// Rows the Canadian panel adds under make, model and year when RegCheck or CarsXE answered.
+export function canadaVehicleRows(lookup) {
+  return [['VIN', 'vin'], ['Carrocería', 'carroceria'], ['Transmisión', 'transmision'], ['Combustible', 'combustible'],
+    ['Tracción', 'traccion'], ['Motor', 'motor']]
+    .map(([label, key]) => [label, text(lookup?.[key])])
+    .filter(([, value]) => value)
+}
+
 // Public J.D. Power report page for a plate and state. The person opens it in their own browser tab to read it
 // themselves; the server never uses this link. Same address as `report_url` in api/providers/usa_jdpower.py.
 export function jdPowerReportUrl(plate, jurisdiction) {
