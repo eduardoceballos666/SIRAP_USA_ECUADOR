@@ -24,33 +24,3 @@ test('the Canadian profile is named in each interface language', () => {
     assert.equal(t('canada'), name)
   }
 })
-
-test('an Ontario plate gets the ServiceOntario button; other provinces and other countries do not', async () => {
-  const { serviceOntarioRecordUrl, serviceOntarioSerial, SERVICEONTARIO_VEHICLE_RECORD_URL } = await import('../src/lib/vehicleDetails.js')
-  assert.equal(SERVICEONTARIO_VEHICLE_RECORD_URL, 'https://www.ontario.ca/page/uncertified-vehicle-record')
-  assert.equal(serviceOntarioRecordUrl('cabc 123', 'on'), SERVICEONTARIO_VEHICLE_RECORD_URL)
-  for (const [plate, province] of [['CABC123', 'QC'], ['CABC123', ''], ['', 'ON'], ['---', 'ON'], [null, null]]) {
-    assert.equal(serviceOntarioRecordUrl(plate, province), '', `${plate}/${province}`)
-  }
-  // only letters and digits are copied for pasting, and the address never carries the plate
-  assert.equal(serviceOntarioSerial(' ab-12/3? '), 'AB123')
-})
-
-test('the ServiceOntario button opens the official page in a new tab and copies the plate', async () => {
-  const { readFileSync } = await import('node:fs')
-  const view = readFileSync(new URL('../src/views/RecognitionView.vue', import.meta.url), 'utf8')
-  const button = view.match(/<a\s[^>]*v-if="serviceOntarioUrl"[^>]*>/)
-  assert.ok(button, 'button missing')
-  for (const part of [/target="_blank"/, /rel="noopener noreferrer"/, /@click="copyPlateForServiceOntario"/, /:href="serviceOntarioUrl"/]) {
-    assert.match(button[0], part)
-  }
-  assert.match(view, /const serviceOntarioUrl = computed\(\(\) => \(isCanada\.value \? serviceOntarioRecordUrl/)
-  for (const [locale, text] of Object.entries({ en: 'Look Up the Vehicle on ServiceOntario', es: 'Consultar el vehículo en ServiceOntario',
-    pt: 'Consultar o veículo no ServiceOntario', fr: 'Rechercher le véhicule sur ServiceOntario', de: 'Fahrzeug bei ServiceOntario abfragen',
-    it: 'Cerca il veicolo su ServiceOntario' })) {
-    setLanguage(locale)
-    assert.equal(t('Consultar el vehículo en ServiceOntario'), text)
-    assert.notEqual(t('ServiceOntario solo tiene registros de placas de Ontario.'), '')
-  }
-  setLanguage('en')
-})

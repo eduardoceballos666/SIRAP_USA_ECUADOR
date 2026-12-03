@@ -11,7 +11,7 @@ import { useSessionStore } from '@/stores/session'
 import { useAuthStore } from '@/stores/auth'
 import { localeTag } from '@/i18n'
 import { jurisdictions, jurisdictionLabel, profilePayload, automaticRegionalReadingAllowed, usaLookupInputs } from '@/lib/plateIdentity'
-import { jdPowerReportUrl, serviceOntarioRecordUrl, serviceOntarioSerial, usaLookupStatus, usaVehicleDetails } from '@/lib/vehicleDetails'
+import { jdPowerReportUrl, usaLookupStatus, usaVehicleDetails } from '@/lib/vehicleDetails'
 import { readPendingOperation, startPendingOperation, clearPendingOperation,
   recoverPendingOperation, cancelUnacceptedOperation, operationIsSettled } from '@/lib/operationRecovery'
 
@@ -654,19 +654,6 @@ const vehicleDisplay = computed(() => ({
 // United States: Year and model / Color / Body type / State (see lib/vehicleDetails.js for the source of each value).
 const isUSA = computed(() => session.country === 'usa')
 const jdPowerUrl = computed(() => (isUSA.value ? jdPowerReportUrl(plateShown.value, manualJurisdiction.value) : ''))
-// Canada: the same button opens ServiceOntario's vehicle record page for an Ontario plate (see lib/vehicleDetails.js).
-const isCanada = computed(() => session.country === 'canada')
-const serviceOntarioUrl = computed(() => (isCanada.value ? serviceOntarioRecordUrl(plateShown.value, manualJurisdiction.value) : ''))
-const serviceOntarioOtherProvince = computed(() => isCanada.value && !!serviceOntarioSerial(plateShown.value)
-  && !!manualJurisdiction.value && manualJurisdiction.value !== 'ON')
-function copyPlateForServiceOntario() {
-  // The order form cannot be filled from the address, so the plate goes to the clipboard to be pasted there.
-  try {
-    navigator.clipboard?.writeText(serviceOntarioSerial(plateShown.value))?.catch(() => {})
-  } catch {
-    // no clipboard: the plate is still on screen
-  }
-}
 const usaDetails = computed(() => usaVehicleDetails({
   lookup: vehicleLookup.value, vehicle: vehicle.value, jurisdiction: manualJurisdiction.value, plate: plateShown.value,
 }))
@@ -975,15 +962,6 @@ onMounted(async () => {
             <span>{{ $t("Ver detalles del vehículo en J.D. Power") }}</span>
             <svg class="jdpower-button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M17 7H8M17 7V16" /></svg>
           </a>
-          <a
-            v-if="serviceOntarioUrl" class="jdpower-button" :href="serviceOntarioUrl" target="_blank" rel="noopener noreferrer"
-            :aria-label="$t('Consultar el vehículo en ServiceOntario (se abre en una pestaña nueva)')" @click="copyPlateForServiceOntario"
-          >
-            <span>{{ $t("Consultar el vehículo en ServiceOntario") }}</span>
-            <svg class="jdpower-button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M17 7H8M17 7V16" /></svg>
-          </a>
-          <p v-if="serviceOntarioUrl" class="registered-note">{{ $t("La placa se copia al pulsar el botón. En ServiceOntario elija la búsqueda por número de placa y péguela. Cada registro es de pago (12 CAD) y lo paga quien consulta; el sistema no consulta ni paga por su cuenta.") }}</p>
-          <p v-else-if="serviceOntarioOtherProvince" class="registered-note">{{ $t("ServiceOntario solo tiene registros de placas de Ontario.") }}</p>
           <dl v-if="!isUSA" class="vehicle-rows">
             <div><dt>{{ $t("Marca") }}</dt><dd :title="vehicleDisplay.marca">{{ vehicleDisplay.marca || '—' }}</dd></div>
             <div><dt>{{ $t("Modelo") }}</dt><dd :title="vehicleDisplay.modelo">{{ vehicleDisplay.modelo || '—' }}</dd></div>

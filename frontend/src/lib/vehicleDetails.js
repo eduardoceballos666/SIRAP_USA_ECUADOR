@@ -46,21 +46,6 @@ export function usaVehicleDetails({ lookup, vehicle, jurisdiction, plate } = {})
   }
 }
 
-// ServiceOntario keeps the vehicle records of Ontario plates only (https://www.ontario.ca/page/uncertified-vehicle-record:
-// search by plate number, about 12 CAD per record, paid online by whoever orders it, who also gives their own driver's
-// licence number or name and address). There is no public API and the order cannot be filled in from an address, so the
-// person opens the official page in their own tab with the plate copied; the server never contacts ServiceOntario.
-// Automatic access is only for organisations in the Ministry of Transportation's Authorized Requester Program.
-export const SERVICEONTARIO_VEHICLE_RECORD_URL = 'https://www.ontario.ca/page/uncertified-vehicle-record'
-
-export function serviceOntarioSerial(plate) {
-  return text(plate).toUpperCase().replace(/[^A-Z0-9]/g, '')
-}
-
-export function serviceOntarioRecordUrl(plate, jurisdiction) {
-  return serviceOntarioSerial(plate) && text(jurisdiction).toUpperCase() === 'ON' ? SERVICEONTARIO_VEHICLE_RECORD_URL : ''
-}
-
 // Public J.D. Power report page for a plate and state. The person opens it in their own browser tab to read it
 // themselves; the server never uses this link. Same address as `report_url` in api/providers/usa_jdpower.py.
 export function jdPowerReportUrl(plate, jurisdiction) {

@@ -504,16 +504,3 @@ def test_notebook_checks_an_external_export_before_training_and_makes_negatives_
     assert "ADD_PLATE_FREE_NEGATIVES = os.environ.get('SIRAP_CANADA_SYNTH_NEGATIVES','1') == '1'" in sources["usa-seed2-003"]
     check = sources["canada-training-inputs-check"]
     assert "prep.check_coco_export" in check and "add_plate_free=ADD_PLATE_FREE_NEGATIVES" in check
-
-
-def test_serviceontario_section_lists_ontario_plates_and_never_contacts_the_site():
-    sources, order = notebook_cells()
-    cell = sources["canada-serviceontario-run"]
-    assert order.index("canada-crop-ocr-run") < order.index("canada-serviceontario-run")
-    assert "https://www.ontario.ca/page/uncertified-vehicle-record" in cell
-    assert "jurisdiction_pred'] == 'ON'" in cell
-    # no request leaves the notebook, and the private table is created once and never overwritten
-    for forbidden in ("requests.", "urllib", "httpx", "webdriver", "playwright", "selenium"):
-        assert forbidden not in cell, forbidden
-    assert "if not SERVICEONTARIO_RECORDS_CSV.exists():" in cell
-    assert "DRIVE_PRIVATE_LOOKUP_DIR" in cell
