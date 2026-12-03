@@ -34,9 +34,10 @@ plates:
   normalization: "uppercase_alphanumeric"
 
 vehicle_lookup:
-  provider: "local_registry"
-  # The server never contacts an outside registry for Canada. For an Ontario plate the interface shows a button to
-  # ServiceOntario's vehicle record page (https://www.ontario.ca/page/uncertified-vehicle-record), where the person
-  # orders and pays the record themselves; ServiceOntario has no public API, and automatic access is only for members
-  # of the Ministry of Transportation's Authorized Requester Program.
-  external_lookup: false
+  provider: "regcheck_carsxe"
+  enabled: true
+  # Tried in this order; one whose credential is not set is skipped, and the next one is asked when one finds
+  # nothing or refuses. Credentials only as secrets: SIRAP_REGCHECK_USERNAME (RegCheck CheckCanada) and
+  # SIRAP_CARSXE_API_KEY (CarsXE plate decoder). With neither set, only the local registry is read.
+  providers: ["regcheck", "carsxe"]
+  notes: "Paid lookups by plate and province code; they return the vehicle, never its owner. A found plate is cached for a week. Set enabled to false to read only the local registry."

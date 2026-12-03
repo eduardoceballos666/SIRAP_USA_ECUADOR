@@ -46,19 +46,33 @@ export function usaVehicleDetails({ lookup, vehicle, jurisdiction, plate } = {})
   }
 }
 
-// ServiceOntario keeps the vehicle records of Ontario plates only (https://www.ontario.ca/page/uncertified-vehicle-record:
-// search by plate number, about 12 CAD per record, paid online by whoever orders it, who also gives their own driver's
-// licence number or name and address). There is no public API and the order cannot be filled in from an address, so the
-// person opens the official page in their own tab with the plate copied; the server never contacts ServiceOntario.
-// Automatic access is only for organisations in the Ministry of Transportation's Authorized Requester Program.
-export const SERVICEONTARIO_VEHICLE_RECORD_URL = 'https://www.ontario.ca/page/uncertified-vehicle-record'
+// Canada: why RegCheck or CarsXE gave no data, by `fuentes.externa` of /api/plates/vehicle-data
+// (statuses of api/providers/canada_vehicle_api.py). Each message ends by saying that the local data is shown.
+const CANADA_FAILURES = [
+  [/^sin_credenciales$/, 'La consulta a RegCheck y CarsXE no tiene credenciales configuradas; se muestran los datos locales disponibles.'],
+  [/^not_found$/, 'RegCheck y CarsXE no encontraron esta placa en esta provincia; revise ambas. Se muestran los datos locales disponibles.'],
+  [/^access_denied$/, 'El servicio de datos del vehículo rechazó las credenciales; se muestran los datos locales disponibles.'],
+  [/^no_credit$/, 'El servicio de datos del vehículo no tiene créditos disponibles; se muestran los datos locales disponibles.'],
+  [/^rate_limited$/, 'El servicio de datos del vehículo limitó las consultas; inténtelo más tarde. Se muestran los datos locales disponibles.'],
+  [/^invalid_input$/, 'La placa o la provincia no son válidas para consultar los datos del vehículo; se muestran los datos locales disponibles.'],
+]
 
-export function serviceOntarioSerial(plate) {
-  return text(plate).toUpperCase().replace(/[^A-Z0-9]/g, '')
+export function canadaLookupStatus(fuentes = {}) {
+  const external = fuentes?.externa
+  if (external === 'encontrado') {
+    return fuentes.proveedor === 'carsxe' ? 'Datos de CarsXE y del registro local de Canadá.' : 'Datos de RegCheck y del registro local de Canadá.'
+  }
+  if (!external || external === 'desactivado') return 'Consulta al registro local de Canadá completada.'
+  const failure = CANADA_FAILURES.find(([pattern]) => pattern.test(String(external)))
+  return failure ? failure[1] : 'El servicio de datos del vehículo no respondió o devolvió un error; se muestran los datos locales disponibles.'
 }
 
-export function serviceOntarioRecordUrl(plate, jurisdiction) {
-  return serviceOntarioSerial(plate) && text(jurisdiction).toUpperCase() === 'ON' ? SERVICEONTARIO_VEHICLE_RECORD_URL : ''
+// Rows the Canadian panel adds under make, model and year when RegCheck or CarsXE answered.
+export function canadaVehicleRows(lookup) {
+  return [['VIN', 'vin'], ['Carrocería', 'carroceria'], ['Transmisión', 'transmision'], ['Combustible', 'combustible'],
+    ['Tracción', 'traccion'], ['Motor', 'motor']]
+    .map(([label, key]) => [label, text(lookup?.[key])])
+    .filter(([, value]) => value)
 }
 
 // Public J.D. Power report page for a plate and state. The person opens it in their own browser tab to read it

@@ -179,6 +179,7 @@ Settings are read from environment variables (see [`api/.env.example`](api/.env.
 | `SIRAP_USA_DETECTOR_DIR` / `SIRAP_USA_OCR_DIR` | Use local model folders instead of downloading the pinned ones |
 | `SIRAP_FRONTEND_DIST` | Folder with the built frontend (default `frontend/dist`) |
 | `BARRERA_URL` / `BARRERA_TOKEN` | Real barrier controller (HTTPS URL and token); used only with `barrera.modo: "http"`, otherwise the barrier is simulated |
+| `SIRAP_REGCHECK_USERNAME` / `SIRAP_CARSXE_API_KEY` | Canadian vehicle details by plate and province from RegCheck (`CheckCanada`) and CarsXE (plate decoder), tried in the order of `vehicle_lookup.providers` in [`config/countries/canada.yaml`](config/countries/canada.yaml) (**secrets**; paid lookups, a found plate is cached for a week; without them only the local registry is read) |
 
 ## Run it locally
 
@@ -440,6 +441,7 @@ Los parámetros se leen de variables de entorno (véase [`api/.env.example`](api
 | `SIRAP_USA_DETECTOR_DIR` / `SIRAP_USA_OCR_DIR` | Usar carpetas locales de modelos en lugar de descargar las fijadas |
 | `SIRAP_FRONTEND_DIST` | Carpeta del frontend compilado (`frontend/dist` por defecto) |
 | `BARRERA_URL` / `BARRERA_TOKEN` | Controlador real de la barrera (URL HTTPS y token); solo con `barrera.modo: "http"`, de lo contrario la barrera es simulada |
+| `SIRAP_REGCHECK_USERNAME` / `SIRAP_CARSXE_API_KEY` | Datos del vehículo canadiense por placa y provincia desde RegCheck (`CheckCanada`) y CarsXE (decodificador de placas), en el orden de `vehicle_lookup.providers` en [`config/countries/canada.yaml`](config/countries/canada.yaml) (**secretos**; consultas de pago, una placa encontrada se guarda una semana en caché; sin ellos solo se lee el registro local) |
 
 ## Ejecución local
 
