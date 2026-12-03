@@ -271,6 +271,20 @@ def test_crop_references_skip_untyped_illegible_and_duplicate_rows_and_report_ga
     assert "ON 1" in text and "BC 1" in text and "AB" in text.split("no reference crop")[1]
 
 
+def test_a_listed_photo_missing_from_the_folder_says_to_sort_again_and_never_to_delete_its_row(tmp_path):
+    scenes, table = good_dataset(tmp_path)
+    (scenes / "scene_03.jpg").rename(tmp_path / "scene_03.jpg")  # still loose in datasets/canada
+    report = prep.check_scene_annotations(table, scenes)
+    assert not report.ready and report.missing == ["scene_03.jpg"]
+    text = "\n".join(report.blocking)
+    assert "not in the scenes folder" in text and "section 4.1 again" in text and "Do not delete these rows" in text
+    crops, crop_table = write_crops(tmp_path / "c" if (tmp_path / "c").mkdir() is None else tmp_path,
+                                    [["a.png", "ABC123", "ON", "", ""], ["b.png", "XYZ9", "QC", "", ""]])
+    (crops / "b.png").unlink()
+    _, crop_report = prep.read_crop_references(crop_table, crops)
+    assert crop_report.missing == ["b.png"] and "Do not delete these rows" in "\n".join(crop_report.problems)
+
+
 def test_crop_reference_problems_block(tmp_path):
     crops, table = write_crops(tmp_path, [["a.png", "ABC", "Texas", "", ""], ["b.png", "", "", "", ""]])
     (crops / "b.png").unlink()
@@ -402,6 +416,20 @@ def test_inputs_are_checked_before_conversion_and_training_and_missing_inputs_sk
     assert "ACCEPT_PROPOSED_BOXES" in check and "proposals" in check
     training = sources["usa-seed2-026"]
     assert "from src.train import train_detector" in training and "from src.evaluate import evaluate_detector" in training
+
+
+def test_photos_shown_late_by_drive_are_looked_for_again_and_the_tables_are_kept():
+    sources, order = notebook_cells()
+    load, check = sources["canada-drive-images-load"], sources["canada-training-inputs-check"]
+    assert "for attempt in range(2):" in load and "sort_report.missing" in load and "time.sleep(15)" in load
+    assert "Do not delete their rows" in load
+    # a copy of both tables from the start of the run, made before anything can change them
+    assert "archives'/'tables'/RUN_STAMP" in check
+    first_change = min(check.index("prep.make_plate_free_scenes"), check.index("prep.accept_proposals"))
+    assert check.index("TABLES_SNAPSHOT_DIR") < first_change
+    assert "if scene_report.missing and SORT_CANADIAN_IMAGES:" in check and "sort_images(DRIVE_DATA_ROOT" in check
+    assert "Do not delete rows from the tables" in check
+    assert "RUN_CANADA_TRAINING = RUN_RESEARCH_WORKFLOW = False" in check
 
 
 def test_section_6_is_off_by_default_and_only_runs_when_asked():
