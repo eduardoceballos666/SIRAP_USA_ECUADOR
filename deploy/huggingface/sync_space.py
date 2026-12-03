@@ -96,7 +96,7 @@ def main() -> None:
                 raise RuntimeError(f'El checkpoint seleccionado no coincide: {name}')
     api = HfApi(token=token)
     api.create_repo(space, repo_type="space", space_sdk="docker", exist_ok=True)
-    for name in ("SIRAP_JWT_SECRET", "SIRAP_DEMO_PASSWORD"):
+    for name in ("SIRAP_JWT_SECRET", "SIRAP_DEMO_PASSWORD", "SIRAP_REGCHECK_USERNAME", "SIRAP_CARSXE_API_KEY"):
         if os.environ.get(name):
             api.add_space_secret(space, name, os.environ[name])
     # Autorizado por el propietario: el Space necesita este token para acceder al repo privado.

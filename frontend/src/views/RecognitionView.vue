@@ -11,7 +11,7 @@ import { useSessionStore } from '@/stores/session'
 import { useAuthStore } from '@/stores/auth'
 import { localeTag } from '@/i18n'
 import { jurisdictions, jurisdictionLabel, profilePayload, automaticRegionalReadingAllowed, usaLookupInputs } from '@/lib/plateIdentity'
-import { jdPowerReportUrl, serviceOntarioRecordUrl, serviceOntarioSerial, usaLookupStatus, usaVehicleDetails } from '@/lib/vehicleDetails'
+import { canadaLookupStatus, canadaVehicleRows, jdPowerReportUrl, usaLookupStatus, usaVehicleDetails } from '@/lib/vehicleDetails'
 import { readPendingOperation, startPendingOperation, clearPendingOperation,
   recoverPendingOperation, cancelUnacceptedOperation, operationIsSettled } from '@/lib/operationRecovery'
 
@@ -570,7 +570,7 @@ async function loadVehicleDetails(plate) {
   }
   const generation = ++vehicleLookupGeneration
   vehicleLookup.value = null
-  vehicleLookupStatus.value = session.country === 'canada' ? 'Consultando el registro local…'
+  vehicleLookupStatus.value = session.country === 'canada' ? 'Consultando los datos del vehículo y el registro local…'
     : session.country === 'usa' ? 'Consultando J.D. Power y el registro local…' : 'Consultando datos públicos del SRI…'
   try {
     const started = await api('/api/plates/vehicle-data', {
@@ -584,7 +584,7 @@ async function loadVehicleDetails(plate) {
       if (result.estado === 'completado') {
         vehicleLookup.value = result.vehiculo || null
         const sriOk = result.fuentes?.sri === 'encontrado'
-        vehicleLookupStatus.value = session.country === 'canada' ? 'Consulta al registro local de Canadá completada.'
+        vehicleLookupStatus.value = session.country === 'canada' ? canadaLookupStatus(result.fuentes)
           : session.country === 'usa' ? usaLookupStatus(result.fuentes?.jdpower) : sriOk
           ? 'Marca, modelo y año cargados desde el SRI.'
           : 'El SRI no devolvió todos los datos; se muestran los valores locales disponibles.'
@@ -653,20 +653,9 @@ const vehicleDisplay = computed(() => ({
 }))
 // United States: Year and model / Color / Body type / State (see lib/vehicleDetails.js for the source of each value).
 const isUSA = computed(() => session.country === 'usa')
+// Canada: VIN, body, transmission, fuel, drive and engine from RegCheck or CarsXE, when they answered.
+const canadaRows = computed(() => (session.country === 'canada' ? canadaVehicleRows(vehicleLookup.value) : []))
 const jdPowerUrl = computed(() => (isUSA.value ? jdPowerReportUrl(plateShown.value, manualJurisdiction.value) : ''))
-// Canada: the same button opens ServiceOntario's vehicle record page for an Ontario plate (see lib/vehicleDetails.js).
-const isCanada = computed(() => session.country === 'canada')
-const serviceOntarioUrl = computed(() => (isCanada.value ? serviceOntarioRecordUrl(plateShown.value, manualJurisdiction.value) : ''))
-const serviceOntarioOtherProvince = computed(() => isCanada.value && !!serviceOntarioSerial(plateShown.value)
-  && !!manualJurisdiction.value && manualJurisdiction.value !== 'ON')
-function copyPlateForServiceOntario() {
-  // The order form cannot be filled from the address, so the plate goes to the clipboard to be pasted there.
-  try {
-    navigator.clipboard?.writeText(serviceOntarioSerial(plateShown.value))?.catch(() => {})
-  } catch {
-    // no clipboard: the plate is still on screen
-  }
-}
 const usaDetails = computed(() => usaVehicleDetails({
   lookup: vehicleLookup.value, vehicle: vehicle.value, jurisdiction: manualJurisdiction.value, plate: plateShown.value,
 }))
@@ -975,21 +964,13 @@ onMounted(async () => {
             <span>{{ $t("Ver detalles del vehículo en J.D. Power") }}</span>
             <svg class="jdpower-button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M17 7H8M17 7V16" /></svg>
           </a>
-          <a
-            v-if="serviceOntarioUrl" class="jdpower-button" :href="serviceOntarioUrl" target="_blank" rel="noopener noreferrer"
-            :aria-label="$t('Consultar el vehículo en ServiceOntario (se abre en una pestaña nueva)')" @click="copyPlateForServiceOntario"
-          >
-            <span>{{ $t("Consultar el vehículo en ServiceOntario") }}</span>
-            <svg class="jdpower-button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M17 7H8M17 7V16" /></svg>
-          </a>
-          <p v-if="serviceOntarioUrl" class="registered-note">{{ $t("La placa se copia al pulsar el botón. En ServiceOntario elija la búsqueda por número de placa y péguela. Cada registro es de pago (12 CAD) y lo paga quien consulta; el sistema no consulta ni paga por su cuenta.") }}</p>
-          <p v-else-if="serviceOntarioOtherProvince" class="registered-note">{{ $t("ServiceOntario solo tiene registros de placas de Ontario.") }}</p>
           <dl v-if="!isUSA" class="vehicle-rows">
             <div><dt>{{ $t("Marca") }}</dt><dd :title="vehicleDisplay.marca">{{ vehicleDisplay.marca || '—' }}</dd></div>
             <div><dt>{{ $t("Modelo") }}</dt><dd :title="vehicleDisplay.modelo">{{ vehicleDisplay.modelo || '—' }}</dd></div>
             <div><dt>{{ $t("Año") }}</dt><dd :title="vehicleDisplay.anio">{{ vehicleDisplay.anio || '—' }}</dd></div>
             <div v-if="session.country === 'canada'"><dt>{{ $t('Provincia o territorio') }}</dt><dd>{{ manualJurisdiction || '—' }}</dd></div>
             <div v-else class="vehicle-carrier-row"><dt>{{ $t("Cia. de transporte") }}</dt><dd :title="vehicleDisplay.transportista">{{ vehicleDisplay.transportista || '—' }}</dd></div>
+            <div v-for="[label, value] in canadaRows" :key="label"><dt>{{ $t(label) }}</dt><dd :title="value">{{ value }}</dd></div>
           </dl>
           <p v-if="vehicleLookupStatus && !isUSA" class="registered-note" role="status" aria-live="polite">{{ $t(vehicleLookupStatus) }}</p>
           <p v-if="done" class="registered-note" role="status">{{ $t("✓ Lectura registrada en el historial.") }}</p>

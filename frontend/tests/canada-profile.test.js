@@ -25,32 +25,32 @@ test('the Canadian profile is named in each interface language', () => {
   }
 })
 
-test('an Ontario plate gets the ServiceOntario button; other provinces and other countries do not', async () => {
-  const { serviceOntarioRecordUrl, serviceOntarioSerial, SERVICEONTARIO_VEHICLE_RECORD_URL } = await import('../src/lib/vehicleDetails.js')
-  assert.equal(SERVICEONTARIO_VEHICLE_RECORD_URL, 'https://www.ontario.ca/page/uncertified-vehicle-record')
-  assert.equal(serviceOntarioRecordUrl('cabc 123', 'on'), SERVICEONTARIO_VEHICLE_RECORD_URL)
-  for (const [plate, province] of [['CABC123', 'QC'], ['CABC123', ''], ['', 'ON'], ['---', 'ON'], [null, null]]) {
-    assert.equal(serviceOntarioRecordUrl(plate, province), '', `${plate}/${province}`)
+test('the Canadian panel names the source of the vehicle data, or why there is none', async () => {
+  const { canadaLookupStatus, canadaVehicleRows } = await import('../src/lib/vehicleDetails.js')
+  assert.equal(canadaLookupStatus({ externa: 'encontrado', proveedor: 'regcheck' }), 'Datos de RegCheck y del registro local de Canadá.')
+  assert.equal(canadaLookupStatus({ externa: 'encontrado', proveedor: 'carsxe' }), 'Datos de CarsXE y del registro local de Canadá.')
+  assert.equal(canadaLookupStatus({ externa: 'desactivado' }), 'Consulta al registro local de Canadá completada.')
+  assert.match(canadaLookupStatus({ externa: 'sin_credenciales' }), /no tiene credenciales/)
+  assert.match(canadaLookupStatus({ externa: 'no_credit' }), /créditos/)
+  assert.match(canadaLookupStatus({ externa: 'http_503' }), /no respondió/)
+  for (const status of ['not_found', 'access_denied', 'rate_limited', 'invalid_input']) {
+    assert.match(canadaLookupStatus({ externa: status }), /[Ss]e muestran los datos locales disponibles\.$/, status)
   }
-  // only letters and digits are copied for pasting, and the address never carries the plate
-  assert.equal(serviceOntarioSerial(' ab-12/3? '), 'AB123')
+  assert.deepEqual(canadaVehicleRows({ vin: '3VWE57BU5KM219002', carroceria: 'Sedan', motor: ' ', traccion: 'FWD' }),
+    [['VIN', '3VWE57BU5KM219002'], ['Carrocería', 'Sedan'], ['Tracción', 'FWD']])
+  assert.deepEqual(canadaVehicleRows(null), [])
 })
 
-test('the ServiceOntario button opens the official page in a new tab and copies the plate', async () => {
+test('the Canadian status messages and row labels exist in the six interface languages', async () => {
   const { readFileSync } = await import('node:fs')
   const view = readFileSync(new URL('../src/views/RecognitionView.vue', import.meta.url), 'utf8')
-  const button = view.match(/<a\s[^>]*v-if="serviceOntarioUrl"[^>]*>/)
-  assert.ok(button, 'button missing')
-  for (const part of [/target="_blank"/, /rel="noopener noreferrer"/, /@click="copyPlateForServiceOntario"/, /:href="serviceOntarioUrl"/]) {
-    assert.match(button[0], part)
-  }
-  assert.match(view, /const serviceOntarioUrl = computed\(\(\) => \(isCanada\.value \? serviceOntarioRecordUrl/)
-  for (const [locale, text] of Object.entries({ en: 'Look Up the Vehicle on ServiceOntario', es: 'Consultar el vehículo en ServiceOntario',
-    pt: 'Consultar o veículo no ServiceOntario', fr: 'Rechercher le véhicule sur ServiceOntario', de: 'Fahrzeug bei ServiceOntario abfragen',
-    it: 'Cerca il veicolo su ServiceOntario' })) {
+  assert.match(view, /canadaLookupStatus\(result\.fuentes\)/)
+  assert.match(view, /v-for="\[label, value\] in canadaRows"/)
+  assert.doesNotMatch(view, /ServiceOntario/)
+  for (const [locale, engine] of Object.entries({ en: 'Engine', es: 'Motor', pt: 'Motor', fr: 'Moteur', de: 'Motor', it: 'Motore' })) {
     setLanguage(locale)
-    assert.equal(t('Consultar el vehículo en ServiceOntario'), text)
-    assert.notEqual(t('ServiceOntario solo tiene registros de placas de Ontario.'), '')
+    assert.equal(t('Motor'), engine)
+    if (locale !== 'es') assert.notEqual(t('Datos de RegCheck y del registro local de Canadá.'), 'Datos de RegCheck y del registro local de Canadá.')
   }
   setLanguage('en')
 })
