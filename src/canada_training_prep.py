@@ -13,6 +13,7 @@ import json
 import math
 import re
 import shutil
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -50,10 +51,31 @@ def _split_name(value: str) -> str:
 
 # ----------------------------------------------------------------------------------------------- scene boxes
 NOT_IN_SCENES_FOLDER = "is listed but is not in the scenes folder"
+CANNOT_OPEN = "cannot be opened as an image"
+# Many web photos are WEBP whatever their extension. A Python session that loaded one Pillow and then had another
+# installed over it (Colab, section 1) reads JPEG and PNG but no longer WEBP, so say that instead of "broken file".
+WEBP_HINT = ("{count} of them are WEBP photos (whatever their extension) and this Python session cannot read WEBP; in Colab "
+             "that happens when Pillow is updated after it was loaded. Choose Runtime > Restart session, then Runtime > "
+             "Run all. Do not delete these rows: they hold your plate boxes.")
+DAMAGED_HINT = "Replace a damaged file in Drive with a good copy; do not delete its row."
 # In Colab a photo can be missing for a moment: still loose in datasets/canada, or not shown yet by Drive. Deleting
 # its row "fixes" the message but throws away a label that a person drew or typed, so the message says what to do.
 KEEP_ROWS_HINT = ("Run section 4.1 again (it moves photos still loose in datasets/canada, and Drive can show files "
                   "late), then this cell. Do not delete these rows: they hold your {what}.")
+
+
+def _same_name(name: str) -> str:
+    # Drive, macOS and zip files may write the same accented name in two Unicode forms (é as one or two characters).
+    return unicodedata.normalize("NFC", name)
+
+
+def _is_webp(path: Path) -> bool:
+    try:
+        with open(path, "rb") as handle:
+            head = handle.read(12)
+    except OSError:
+        return False
+    return head[:4] == b"RIFF" and head[8:12] == b"WEBP"
 
 
 @dataclass
@@ -108,7 +130,7 @@ def check_scene_annotations(csv_path: Path | str, scenes_dir: Path | str) -> Sce
                 digest = hashlib.sha256(found.read_bytes()).hexdigest()
                 same_file.setdefault(digest, []).append(image_file)
             except (OSError, ValueError):
-                problems.setdefault("cannot be opened as an image", []).append(image_file)
+                problems.setdefault(CANNOT_OPEN, []).append(image_file)
         splits = {_split_name(row["split"]) for row in image_rows}
         if len(splits) != 1 or next(iter(splits)) not in SPLITS:
             problems.setdefault("needs one split (train, valid or test)", []).append(image_file)
@@ -158,6 +180,9 @@ def check_scene_annotations(csv_path: Path | str, scenes_dir: Path | str) -> Sce
         text = f"{len(images)} scene(s) {message}: " + ", ".join(sorted(images)[:4]) + (" ..." if len(images) > 4 else "")
         if message == NOT_IN_SCENES_FOLDER:
             text += ". " + KEEP_ROWS_HINT.format(what="plate boxes")
+        elif message == CANNOT_OPEN:
+            webp = sum(_is_webp(scenes_dir / name) for name in images)
+            text += ". " + (WEBP_HINT.format(count=webp) if webp else DAMAGED_HINT)
         report.blocking.append(text)
     split_of = {name: _split_name(rows_[0]["split"]) for name, rows_ in by_image.items()}
     twins = [names for names in same_file.values() if len({split_of.get(n) for n in names}) > 1]
@@ -180,8 +205,8 @@ def check_scene_annotations(csv_path: Path | str, scenes_dir: Path | str) -> Sce
                 "ADD_PLATE_FREE_NEGATIVES = True to make synthetic ones")
     if report.per_split["test"]["images"] < 3:
         report.warnings.append(f"test has {report.per_split['test']['images']} scene(s); a final evaluation needs more")
-    listed = {Path(name).as_posix() for name in by_image}
-    unlisted = [path.name for path in list_images(scenes_dir) if path.name not in listed]
+    listed = {_same_name(Path(name).as_posix()) for name in by_image}
+    unlisted = [path.name for path in list_images(scenes_dir) if _same_name(path.name) not in listed]
     if unlisted:
         report.warnings.append(f"{len(unlisted)} image(s) in the scenes folder are not in the table and are not used: " + ", ".join(unlisted[:4]))
     return report
@@ -395,8 +420,8 @@ def read_crop_references(csv_path: Path | str, crops_dir: Path | str) -> tuple[l
         if code:
             report.per_jurisdiction[code] += 1
     report.scored = len(rows)
-    listed = {row["image_file"] for row in _read_rows(csv_path, CROP_COLUMNS)}
-    unlisted = [path.name for path in list_images(crops_dir) if path.name not in listed]
+    listed = {_same_name(row["image_file"]) for row in _read_rows(csv_path, CROP_COLUMNS)}
+    unlisted = [path.name for path in list_images(crops_dir) if _same_name(path.name) not in listed]
     if unlisted:
         report.warnings.append(f"{len(unlisted)} crop(s) in the folder are not in the table, so they are never scored: " + ", ".join(unlisted[:4]))
     report.missing = sorted(missing)

@@ -285,6 +285,47 @@ def test_a_listed_photo_missing_from_the_folder_says_to_sort_again_and_never_to_
     assert crop_report.missing == ["b.png"] and "Do not delete these rows" in "\n".join(crop_report.problems)
 
 
+def test_webp_photos_the_session_cannot_read_ask_for_a_restart_not_for_deleting_rows(tmp_path, monkeypatch):
+    scenes, table = good_dataset(tmp_path)
+    Image.open(scenes / "scene_03.jpg").save(scenes / "scene_03.jpg", format="WEBP")  # a WEBP saved as .jpg
+    real_open = prep.Image.open
+
+    def open_without_webp(path, *args, **kwargs):  # what a session with a stale Pillow does
+        if prep._is_webp(Path(path)):
+            raise prep.Image.UnidentifiedImageError(f"cannot identify image file {path!r}")
+        return real_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(prep.Image, "open", open_without_webp)
+    text = "\n".join(prep.check_scene_annotations(table, scenes).blocking)
+    assert "cannot be opened as an image: scene_03.jpg" in text
+    assert "1 of them are WEBP" in text and "Restart session" in text and "Do not delete these rows" in text
+
+
+def test_a_damaged_file_says_to_replace_it_and_keep_the_row(tmp_path):
+    scenes, table = good_dataset(tmp_path)
+    (scenes / "scene_03.jpg").write_bytes(b"not an image")
+    text = "\n".join(prep.check_scene_annotations(table, scenes).blocking)
+    assert "cannot be opened as an image" in text and "Replace a damaged file" in text and "WEBP" not in text
+
+
+def test_accented_names_written_two_ways_are_the_same_file(tmp_path):
+    import unicodedata
+    scenes, table = good_dataset(tmp_path)
+    nfd = unicodedata.normalize("NFD", "Gaspésie_1.jpg")
+    write_scene(scenes, nfd, 99)
+    with open(table, "a", newline="", encoding="utf-8") as handle:
+        csv.writer(handle, lineterminator="\n").writerow([nfd, "train", "gaspesie", "20", "30", "60", "25"])
+    report = prep.check_scene_annotations(table, scenes)
+    assert report.ready, report.summary()
+    unlisted_warning = [w for w in report.warnings if "not in the table" in w]
+    assert not unlisted_warning
+    crops, crop_table = write_crops(tmp_path / "k" if (tmp_path / "k").mkdir() is None else tmp_path,
+                                    [[unicodedata.normalize("NFC", "québec.png"), "ABC123", "QC", "", ""]])
+    (crops / unicodedata.normalize("NFC", "québec.png")).rename(crops / unicodedata.normalize("NFD", "québec.png"))
+    _, crop_report = prep.read_crop_references(crop_table, crops)
+    assert not [w for w in crop_report.warnings if "not in the table" in w]
+
+
 def test_crop_reference_problems_block(tmp_path):
     crops, table = write_crops(tmp_path, [["a.png", "ABC", "Texas", "", ""], ["b.png", "", "", "", ""]])
     (crops / "b.png").unlink()
@@ -430,6 +471,14 @@ def test_photos_shown_late_by_drive_are_looked_for_again_and_the_tables_are_kept
     assert "if scene_report.missing and SORT_CANADIAN_IMAGES:" in check and "sort_images(DRIVE_DATA_ROOT" in check
     assert "Do not delete rows from the tables" in check
     assert "RUN_CANADA_TRAINING = RUN_RESEARCH_WORKFLOW = False" in check
+
+
+def test_section_1_stops_for_a_restart_when_colab_keeps_an_older_pillow_in_memory():
+    sources, order = notebook_cells()
+    install = sources["usa-seed2-005"]
+    assert "sys.modules.get(module_name)" in install and "('pillow', 'PIL')" in install
+    assert "RESTART THE SESSION" in install and "Runtime > Restart session" in install
+    assert install.index("--require-hashes") < install.index("STALE_PACKAGES")
 
 
 def test_section_6_is_off_by_default_and_only_runs_when_asked():
