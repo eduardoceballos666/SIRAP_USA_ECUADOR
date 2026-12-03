@@ -49,12 +49,20 @@ def _split_name(value: str) -> str:
 
 
 # ----------------------------------------------------------------------------------------------- scene boxes
+NOT_IN_SCENES_FOLDER = "is listed but is not in the scenes folder"
+# In Colab a photo can be missing for a moment: still loose in datasets/canada, or not shown yet by Drive. Deleting
+# its row "fixes" the message but throws away a label that a person drew or typed, so the message says what to do.
+KEEP_ROWS_HINT = ("Run section 4.1 again (it moves photos still loose in datasets/canada, and Drive can show files "
+                  "late), then this cell. Do not delete these rows: they hold your {what}.")
+
+
 @dataclass
 class SceneReport:
     rows: int = 0
     images: int = 0
     per_split: dict = field(default_factory=lambda: {split: dict(images=0, boxes=0, negatives=0) for split in SPLITS})
     unannotated: list = field(default_factory=list)  # images that still have a TODO placeholder
+    missing: list = field(default_factory=list)  # images in the table that are not in the scenes folder
     blocking: list = field(default_factory=list)
     warnings: list = field(default_factory=list)
 
@@ -90,7 +98,7 @@ def check_scene_annotations(csv_path: Path | str, scenes_dir: Path | str) -> Sce
         found = (scenes_dir / image_file)
         size = None
         if not found.is_file():
-            problems.setdefault("is listed but is not in the scenes folder", []).append(image_file)
+            problems.setdefault(NOT_IN_SCENES_FOLDER, []).append(image_file)
         else:
             try:
                 with Image.open(found) as image:
@@ -145,8 +153,12 @@ def check_scene_annotations(csv_path: Path | str, scenes_dir: Path | str) -> Sce
         report.blocking.append(
             f"{len(report.unannotated)} scene(s) still have TODO instead of a plate box (draw it, or clear the four cells "
             "if the scene has no plate): " + ", ".join(sorted(report.unannotated)[:4]) + (" ..." if len(report.unannotated) > 4 else ""))
+    report.missing = sorted(problems.get(NOT_IN_SCENES_FOLDER, []))
     for message, images in problems.items():
-        report.blocking.append(f"{len(images)} scene(s) {message}: " + ", ".join(sorted(images)[:4]) + (" ..." if len(images) > 4 else ""))
+        text = f"{len(images)} scene(s) {message}: " + ", ".join(sorted(images)[:4]) + (" ..." if len(images) > 4 else "")
+        if message == NOT_IN_SCENES_FOLDER:
+            text += ". " + KEEP_ROWS_HINT.format(what="plate boxes")
+        report.blocking.append(text)
     split_of = {name: _split_name(rows_[0]["split"]) for name, rows_ in by_image.items()}
     twins = [names for names in same_file.values() if len({split_of.get(n) for n in names}) > 1]
     if twins:
@@ -335,6 +347,7 @@ class CropReport:
     known_serials: int = 0
     known_jurisdictions: int = 0
     per_jurisdiction: dict = field(default_factory=dict)
+    missing: list = field(default_factory=list)  # crops in the table that are not in the crops folder
     problems: list = field(default_factory=list)
     warnings: list = field(default_factory=list)
 
@@ -386,8 +399,10 @@ def read_crop_references(csv_path: Path | str, crops_dir: Path | str) -> tuple[l
     unlisted = [path.name for path in list_images(crops_dir) if path.name not in listed]
     if unlisted:
         report.warnings.append(f"{len(unlisted)} crop(s) in the folder are not in the table, so they are never scored: " + ", ".join(unlisted[:4]))
+    report.missing = sorted(missing)
     if missing:
-        report.problems.append(f"{len(missing)} crop(s) in the table are not in the crops folder: " + ", ".join(missing[:4]))
+        report.problems.append(f"{len(missing)} crop(s) in the table are not in the crops folder: " + ", ".join(missing[:4])
+                               + ". " + KEEP_ROWS_HINT.format(what="typed references"))
     if bad_province:
         report.problems.append("jurisdiction_gt is not a province, territory or code: " + ", ".join(bad_province[:4]))
     if not rows:
