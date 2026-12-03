@@ -35,4 +35,8 @@ plates:
 
 vehicle_lookup:
   provider: "local_registry"
+  # The server never contacts an outside registry for Canada. For an Ontario plate the interface shows a button to
+  # ServiceOntario's vehicle record page (https://www.ontario.ca/page/uncertified-vehicle-record), where the person
+  # orders and pays the record themselves; ServiceOntario has no public API, and automatic access is only for members
+  # of the Ministry of Transportation's Authorized Requester Program.
   external_lookup: false
