@@ -1,9 +1,18 @@
 """Read the printed Canadian province or territory name from a plate crop, separately from the serial.
 
-The serial is read by the shared plate OCR. The jurisdiction is read here with the shared Tesseract views, from the
-name that is printed on the plate (English or French, as plates spell it). Slogans, stickers and the plate design are
-never evidence. A name read exactly in one view is enough. A near miss (an OCR slip such as ONTTARIO) needs the same
-province in two different views and a clear margin over every other province, and anything unclear is left unread.
+The serial is read by the shared plate OCR. The jurisdiction is read here with the shared Tesseract views, from what
+the plate itself prints: its name (English or French, as plates spell it), a whole slogan that only that province or
+territory has printed, or one of its printed abbreviations. Stickers, frames and the plate design are never evidence.
+
+- A name read exactly in one view is enough. When Tesseract is unsure of the word (a name glued to stray letters, as in
+  RUNDGMANITOBA), the same exact name is needed in two different views.
+- A long name whose end or start is hidden (a watermark, a tow ball or mud over NORTHWEST TERR...) is read from its
+  first or last twelve letters, which no other name shares.
+- A near miss (an OCR slip such as ONTTARIO or CYNTARIO) needs the same province in two different views and a clear
+  margin over every other province.
+- A slogan counts only read whole and exactly (YOURS TO DISCOVER, never YOURS). Every slogan listed has at least
+  twelve letters, so a whole one is never produced by chance, and one view is enough.
+- Two provinces in the evidence, by name or slogan, leave the plate unread, as does anything unclear.
 """
 import re
 import unicodedata
@@ -38,8 +47,24 @@ PRINTED_NAMES = {
     "SK": ("Saskatchewan",),
     "YT": ("Yukon",),
 }
+# Slogans printed on the plates themselves, each by one jurisdiction only (Wikipedia, "Canadian licence plate designs and
+# serial formats"). "Explore Canada's Arctic" is left out: Nunavut and the Northwest Territories have both used it.
+PRINTED_SLOGANS = {
+    "AB": ("Wild Rose Country",),
+    "MB": ("Friendly Manitoba",),
+    "NL": ("A World of Difference",),
+    "NS": ("Canada's Ocean Playground",),
+    "ON": ("Keep it Beautiful", "Yours to Discover", "A Place to Grow"),
+    "PE": ("Birthplace of Confederation", "Berceau de la Confédération", "Canada's Green Province",
+           "Home of Anne of Green Gables"),
+    "QC": ("Je me souviens", "La Belle Province"),
+    "SK": ("Land of Living Skies", "Land of the Living Skies"),
+}
+SLOGAN_MIN_LETTERS = 12
 # Printed abbreviations: the Canada Post codes and the three older ones that plates and tags still print.
 ABBREVIATIONS = {**{code: code for code in CANADA_JURISDICTIONS}, "ONT": "ON", "NWT": "NT", "PEI": "PE"}
+# The three-letter ones are read even beside other words in a header view (ONT 1968); a two-letter code must stand alone.
+LONG_ABBREVIATIONS = {token: code for token, code in ABBREVIATIONS.items() if len(token) == 3}
 FUZZY_MIN_LENGTH = 6  # shorter names (Yukon) are only accepted when they are read exactly
 FUZZY_SIMILARITY_MIN = 0.84
 FUZZY_MARGIN_MIN = 0.08
@@ -55,37 +80,67 @@ def _letters(text):
     return re.sub("[^A-Z]", "", unicodedata.normalize("NFKD", text.upper()))
 
 
-_SPELLINGS = {code: sorted({_letters(name) for name in names}) for code, names in PRINTED_NAMES.items()}
-_MAX_WORDS = 5
+PART_LETTERS = 12  # a long name is also read from its first or last twelve letters
 
 
-def _name_matches(observations):
-    """Return ({code: [(view, confidence)]} read exactly, {code: [(view, confidence, similarity)]} nearly)."""
-    exact, near = defaultdict(list), defaultdict(list)
+def _spellings_and_parts(names):
+    spellings = {_letters(name) for name in names}
+    return sorted(spellings | {part for spelling in spellings if len(spelling) > PART_LETTERS
+                               for part in (spelling[:PART_LETTERS], spelling[-PART_LETTERS:])})
+
+
+_SPELLINGS = {code: _spellings_and_parts(names) for code, names in PRINTED_NAMES.items()}
+# A part of one name must never be found inside the name of another jurisdiction.
+assert not [(code, part, other) for code, parts in _SPELLINGS.items() for part in parts
+            for other, names in PRINTED_NAMES.items() if other != code
+            for name in names if part in _letters(name)]
+_SLOGANS = {code: sorted({_letters(slogan) for slogan in slogans}) for code, slogans in PRINTED_SLOGANS.items()}
+_MAX_WORDS = 7  # the longest slogan, HOME OF ANNE OF GREEN GABLES, has six words
+
+assert all(len(slogan) >= SLOGAN_MIN_LETTERS for slogans in _SLOGANS.values() for slogan in slogans)
+
+
+def _similarity(joined, spelling, single_token):
+    """How close a reading is to a name. One token may carry a stray letter or two around the name (CYNTARIO), so it is
+    also compared stretch by stretch; words put together are only compared whole, so no neighbour is absorbed."""
+    best = SequenceMatcher(None, joined, spelling).ratio() if abs(len(joined) - len(spelling)) <= 2 else 0.0
+    if single_token and len(joined) > len(spelling):
+        best = max([best] + [SequenceMatcher(None, joined[start:start + size], spelling).ratio()
+                             for size in (len(spelling) - 1, len(spelling), len(spelling) + 1)
+                             for start in range(len(joined) - size + 1)])
+    return best
+
+
+def _matches(observations, spellings, fuzzy=True):
+    """Return three {code: rows}: read exactly and surely [(view, confidence)], read exactly in words that Tesseract was
+    unsure of [(view, confidence)], and read nearly, surely [(view, confidence, similarity)]."""
+    exact, unsure, near = defaultdict(list), defaultdict(list), defaultdict(list)
     for observation in observations:
         pairs = [(_letters(word), confidence) for word, confidence in zip(observation["words"], observation["confidences"])]
         pairs = [(token, confidence) for token, confidence in pairs if token]
         tokens = [token for token, _ in pairs]
         view = observation["view"]
-        for code, spellings in _SPELLINGS.items():
-            for spelling in spellings:
+        for code, options in spellings.items():
+            for spelling in options:
                 for start in range(len(tokens)):
                     for end in range(start + 1, min(len(tokens), start + _MAX_WORDS) + 1):
                         confidence = min(confidence for _, confidence in pairs[start:end])
-                        if confidence < WORD_CONFIDENCE_MIN:
-                            continue
                         joined = "".join(tokens[start:end])
                         # The name must be printed as whole words, or glued into a longer token (FAQUEBEC) when the
                         # name is long enough to be unmistakable; the smallest window is used, so no neighbour is absorbed.
                         if joined == spelling or (
                                 len(spelling) >= FUZZY_MIN_LENGTH and spelling in joined
                                 and spelling not in joined[len(tokens[start]):] and spelling not in joined[:-len(tokens[end - 1])]):
-                            exact[code].append((view, confidence))
-                        elif len(spelling) >= FUZZY_MIN_LENGTH and abs(len(joined) - len(spelling)) <= 2:
-                            similarity = SequenceMatcher(None, joined, spelling).ratio()
+                            (exact if confidence >= WORD_CONFIDENCE_MIN else unsure)[code].append((view, confidence))
+                        elif fuzzy and confidence >= WORD_CONFIDENCE_MIN and len(spelling) >= FUZZY_MIN_LENGTH:
+                            similarity = _similarity(joined, spelling, end == start + 1)
                             if similarity >= FUZZY_SIMILARITY_MIN:
                                 near[code].append((view, confidence, similarity))
-    return exact, near
+    return exact, unsure, near
+
+
+def _views(rows):
+    return {row[0] for row in rows}
 
 
 def _result(code, source, score, confidence):
@@ -93,14 +148,19 @@ def _result(code, source, score, confidence):
 
 
 def select_canada_evidence(observations):
-    exact, near = _name_matches(observations)
-    if len(exact) > 1:
+    exact, unsure, near = _matches(observations, _SPELLINGS)
+    names = {code: exact.get(code, []) + unsure.get(code, []) for code in set(exact) | set(unsure)
+             if exact.get(code) or len(_views(unsure[code])) >= 2}
+    slogan_exact, slogan_unsure, _ = _matches(observations, _SLOGANS, fuzzy=False)
+    slogans = {code: slogan_exact.get(code, []) + slogan_unsure.get(code, []) for code in set(slogan_exact) | set(slogan_unsure)}
+    if len(set(names) | set(slogans)) > 1:
         return None, "conflicting_state_names"
-    if exact:
-        code, matches = next(iter(exact.items()))
-        source, confidence = max(matches, key=lambda item: item[1])
-        return _result(code, source, 1.0, confidence), "name_read"
-    agreed = {code: rows for code, rows in near.items() if len({view for view, _, _ in rows}) >= 2}
+    for found, status in ((names, "name_read"), (slogans, "slogan_read")):
+        if found:
+            code, matches = next(iter(found.items()))
+            source, confidence = max(matches, key=lambda item: item[1])
+            return _result(code, source, 1.0, confidence), status
+    agreed = {code: rows for code, rows in near.items() if len(_views(rows)) >= 2}
     if agreed:
         ranked = sorted(((max(score for _, _, score in rows), code) for code, rows in agreed.items()), reverse=True)
         if len(ranked) > 1 and ranked[0][0] - ranked[1][0] < FUZZY_MARGIN_MIN:
@@ -113,10 +173,16 @@ def select_canada_evidence(observations):
         tokens = [_letters(word) for word in observation["words"]]
         confidences = observation["confidences"]
         view = observation["view"]
-        if len(tokens) == 1 and view.startswith("header_") and confidences[0] >= ABBREVIATION_CONFIDENCE_MIN:
-            if tokens[0] in ABBREVIATIONS:
-                abbreviations[ABBREVIATIONS[tokens[0]]].append((view, confidences[0]))
-    repeated = {code: rows for code, rows in abbreviations.items() if len({view for view, _ in rows}) >= 2}
+        if not view.startswith("header_"):
+            continue
+        if len(tokens) == 1 and confidences[0] >= ABBREVIATION_CONFIDENCE_MIN and tokens[0] in ABBREVIATIONS:
+            abbreviations[ABBREVIATIONS[tokens[0]]].append((view, confidences[0]))
+            continue
+        for token, confidence in zip(tokens, confidences):
+            if token in LONG_ABBREVIATIONS and confidence >= ABBREVIATION_CONFIDENCE_MIN:
+                abbreviations[LONG_ABBREVIATIONS[token]].append((view, confidence))
+                break
+    repeated = {code: rows for code, rows in abbreviations.items() if len(_views(rows)) >= 2}
     if len(repeated) != 1:
         return None, "state_not_read"
     code, matches = next(iter(repeated.items()))

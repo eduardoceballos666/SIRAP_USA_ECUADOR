@@ -389,9 +389,12 @@ def test_one_switch_drives_the_whole_canada_run():
     assert "RUN_RESEARCH_WORKFLOW = False" not in switches
 
 
-def test_inputs_are_checked_before_conversion_and_training_and_the_check_stops_the_run():
+def test_inputs_are_checked_before_conversion_and_training_and_missing_inputs_skip_training_only():
     sources, order = notebook_cells()
     check = sources["canada-training-inputs-check"]
+    # nothing is trained, the run goes on to the OCR check, and stopping instead is one variable away
+    assert "RUN_CANADA_TRAINING = RUN_RESEARCH_WORKFLOW = False" in check and "SIRAP_CANADA_STOP_IF_NOT_READY" in check
+    assert "eight-photo workflow" not in "\n".join(sources.values())
     assert order.index("canada-training-inputs-check") < order.index("usa-seed2-013") < order.index("usa-seed2-026")
     assert order.index("canada-drive-images-load") < order.index("canada-training-inputs")
     for needed in ("prep.ensure_tables", "prep.check_scene_annotations", "raise RuntimeError", "GPU_AVAILABLE", "SCENE_INPUTS_READY"):
