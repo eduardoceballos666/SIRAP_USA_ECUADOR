@@ -11,6 +11,11 @@ from src import canada_images as images
 ROOT = Path(__file__).resolve().parents[1]
 
 
+
+def cell_id(cell):
+    """A cell's id; Colab's "Save a copy in GitHub" moves it into the cell's metadata."""
+    return cell.get("id") or cell.get("metadata", {}).get("id")
+
 def _png(path: Path, size=(8, 5)):
     Image.new("RGB", size, "white").save(path)
 
@@ -114,7 +119,7 @@ def test_the_notebook_loads_both_drive_folders_without_publishing_images():
     assert "DRIVE_SCENES_DIR=DRIVE_DATA_ROOT/'whole_scenes'" in code and "DRIVE_CROPS_DIR=DRIVE_DATA_ROOT/'cropped_plates'" in code
     # the full-scene folder is the source of the COCO conversion in section 5
     assert "DRIVE_MANUAL_SOURCE_IMAGES=DRIVE_SCENES_DIR" in code
-    ids = [cell["id"] for cell in cells]
+    ids = [cell_id(cell) for cell in cells]
     assert len(ids) == len(set(ids))
     tracked = [p for p in (ROOT / "datasets/canada").rglob("*") if p.suffix.lower() in images.IMAGE_SUFFIXES]
     assert not tracked, f"Canadian photographs must stay in Drive, not in the repository: {tracked}"
