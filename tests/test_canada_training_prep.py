@@ -479,12 +479,12 @@ def test_photos_shown_late_by_drive_are_looked_for_again_and_the_tables_are_kept
     assert "RUN_CANADA_TRAINING = RUN_RESEARCH_WORKFLOW = False" in check
 
 
-def test_section_1_stops_for_a_restart_when_colab_keeps_an_older_pillow_in_memory():
+def test_section_1_restarts_the_session_when_colab_keeps_an_older_pillow_in_memory():
     sources, order = notebook_cells()
     install = sources["usa-seed2-005"]
     assert "sys.modules.get(module_name)" in install and "('pillow', 'PIL')" in install
-    assert "RESTART THE SESSION" in install and "Runtime > Restart session" in install
-    assert install.index("--require-hashes") < install.index("STALE_PACKAGES")
+    assert "RESTARTING THE SESSION ONCE" in install and "os.kill(os.getpid(), 9)" in install
+    assert install.index("--require-hashes") < install.index("STALE_PACKAGES") < install.index("os.kill(os.getpid(), 9)")
 
 
 def test_training_says_clearly_when_the_repo_folder_datasets_stands_in_for_the_library(monkeypatch):
@@ -499,12 +499,30 @@ def test_training_says_clearly_when_the_repo_folder_datasets_stands_in_for_the_l
     train.require_hf_datasets()  # the real library: nothing to say
 
 
-def test_section_1_installs_the_datasets_library_and_explains_the_one_time_restart():
+def test_section_1_installs_the_datasets_library_and_explains_the_automatic_restart():
     sources, order = notebook_cells()
     install = sources["usa-seed2-005"]
     assert "'datasets>=2.19'" in install and "'scipy>=1.11'" in install
-    assert "EXPECTED ON A NEW RUNTIME, NOT A BUG" in install and "Reiniciar sesion" in install
-    assert install.index("print('=' * 78)") < install.index("raise RuntimeError('RESTART THE SESSION")
+    # The restart is automatic (the kernel ends itself); it says so, and what to do once Colab reconnects, first.
+    assert "expected on a new runtime, not a bug" in install and "Ejecutar todas" in install
+    assert "await connected: disconnected" in install
+    kill = install.index("os.kill(os.getpid(), 9)")
+    assert install.index("print('=' * 78)") < install.index("sys.stdout.flush()") < kill
+
+
+def test_section_1_never_changes_the_packages_colabs_kernel_runs_on():
+    # With another IPython (or ipykernel, tornado, pyzmq...) Colab's kernel cannot start after the restart and Colab
+    # only shows "await connected: disconnected".
+    sources, order = notebook_cells()
+    install = sources["usa-seed2-005"]
+    assert "'ipython>=8'" not in install and "ipython>=" not in install
+    for name in ("ipython", "ipykernel", "tornado", "pyzmq", "prompt-toolkit"):
+        assert f"'{name}'" in install
+    first_install = install.index("'--require-hashes'")
+    assert install.index("KERNEL_VERSIONS = installed_versions(KERNEL_PACKAGES)") < first_install
+    last_install = install.index("'scipy>=1.11'")
+    assert last_install < install.index("KERNEL_CHANGED = ") < install.index("STALE_PACKAGES")
+    assert "'--no-deps'" in install
 
 
 def test_section_6_is_off_by_default_and_only_runs_when_asked():
