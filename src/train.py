@@ -16,8 +16,10 @@ Ejemplos::
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import shutil
+import sys
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
@@ -208,6 +210,24 @@ def _training_arguments(**options):
     return TrainingArguments(**options, **warmup, prediction_loss_only=True)
 
 
+def require_hf_datasets() -> None:
+    """Fail early and clearly when the repository's datasets/ folder stands in for the Hugging Face datasets library.
+
+    The Trainer imports ``datasets`` when it believes the library is installed. Run from the repository root without
+    the library, Python finds the data folder datasets/ instead, and training stops with "module 'datasets' has no
+    attribute 'Dataset'" after the model and the data are loaded.
+    """
+    try:
+        module = sys.modules.get("datasets") or importlib.import_module("datasets")
+    except ImportError:
+        return  # not installed and not shadowed: the Trainer simply does without it
+    if not hasattr(module, "Dataset"):
+        raise RuntimeError(
+            "The Hugging Face 'datasets' library is not installed, so Python found the repository folder datasets/ in "
+            "its place and training cannot start. Install it (pip install datasets; section 1 of the Canada notebook "
+            "does this) and restart the session.")
+
+
 def train_detector(data_dir: str | Path, country: str = "ecuador", model_id: str = DEFAULT_MODEL_ID,
                    output_dir: str | Path | None = None, run_dir: str | Path | None = None,
                    epochs: int | None = None, batch_size: int = 8, learning_rate: float = 5e-5,
@@ -247,6 +267,7 @@ def train_detector(data_dir: str | Path, country: str = "ecuador", model_id: str
     train_dir.mkdir(parents=True, exist_ok=True)
     transformers_dir.mkdir(parents=True, exist_ok=True)
 
+    require_hf_datasets()
     torch.manual_seed(seed)
     processor = AutoImageProcessor.from_pretrained(model_id, trust_remote_code=False, use_fast=False)
     train_data = CocoPlateDataset(data_dir, "train", processor)
