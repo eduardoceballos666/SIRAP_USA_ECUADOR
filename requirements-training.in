@@ -7,3 +7,5 @@ accelerate>=1.2,<2
 pycocotools>=2.0.8
 optuna>=4,<5
 roboflow==1.7.1
+# RT-DETR's Hungarian matcher (training loss) needs SciPy; transformers does not declare it.
+scipy>=1.11

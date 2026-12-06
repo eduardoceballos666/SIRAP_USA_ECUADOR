@@ -1,4 +1,5 @@
 import csv
+import sys
 import json
 from pathlib import Path
 
@@ -11,6 +12,11 @@ from src import canada_training_prep as prep
 
 SCENE_HEADER = ["image_file", "split", "source_group", "x", "y", "width", "height"]
 
+
+
+def cell_id(cell):
+    """A cell's id; Colab's "Save a copy in GitHub" moves it into the cell's metadata."""
+    return cell.get("id") or cell.get("metadata", {}).get("id")
 
 def write_scene(folder: Path, name: str, seed: int, size=(200, 120)):
     folder.mkdir(parents=True, exist_ok=True)
@@ -428,7 +434,7 @@ NOTEBOOK = Path(__file__).resolve().parents[1] / "notebooks/canada/sirap_backend
 
 def notebook_cells():
     cells = json.loads(NOTEBOOK.read_text(encoding="utf-8"))["cells"]
-    return {cell["id"]: "".join(cell["source"]) for cell in cells}, [cell["id"] for cell in cells]
+    return {cell_id(cell): "".join(cell["source"]) for cell in cells}, [cell_id(cell) for cell in cells]
 
 
 def test_one_switch_drives_the_whole_canada_run():
@@ -481,6 +487,26 @@ def test_section_1_stops_for_a_restart_when_colab_keeps_an_older_pillow_in_memor
     assert install.index("--require-hashes") < install.index("STALE_PACKAGES")
 
 
+def test_training_says_clearly_when_the_repo_folder_datasets_stands_in_for_the_library(monkeypatch):
+    import types
+    from src import train
+    monkeypatch.setitem(sys.modules, "datasets", types.ModuleType("datasets"))  # the data folder, as a namespace
+    with pytest.raises(RuntimeError, match="pip install datasets"):
+        train.require_hf_datasets()
+    library = types.ModuleType("datasets")
+    library.Dataset = object
+    monkeypatch.setitem(sys.modules, "datasets", library)
+    train.require_hf_datasets()  # the real library: nothing to say
+
+
+def test_section_1_installs_the_datasets_library_and_explains_the_one_time_restart():
+    sources, order = notebook_cells()
+    install = sources["usa-seed2-005"]
+    assert "'datasets>=2.19'" in install and "'scipy>=1.11'" in install
+    assert "EXPECTED ON A NEW RUNTIME, NOT A BUG" in install and "Reiniciar sesion" in install
+    assert install.index("print('=' * 78)") < install.index("raise RuntimeError('RESTART THE SESSION")
+
+
 def test_section_6_is_off_by_default_and_only_runs_when_asked():
     sources, _ = notebook_cells()
     holdout = sources["usa-seed2-015"]
@@ -501,7 +527,7 @@ def test_crop_ocr_section_scores_serial_and_province_apart_and_accepts_small_cro
 def test_every_code_cell_still_compiles_and_ids_are_unique():
     import ast
     cells = json.loads(NOTEBOOK.read_text(encoding="utf-8"))["cells"]
-    ids = [cell["id"] for cell in cells]
+    ids = [cell_id(cell) for cell in cells]
     assert len(ids) == len(set(ids))
     for cell in cells:
         if cell["cell_type"] == "code":
