@@ -507,6 +507,21 @@ def test_section_1_installs_the_datasets_library_and_explains_the_one_time_resta
     assert install.index("print('=' * 78)") < install.index("raise RuntimeError('RESTART THE SESSION")
 
 
+def test_section_1_never_changes_the_packages_colabs_kernel_runs_on():
+    # With another IPython (or ipykernel, tornado, pyzmq...) Colab's kernel cannot start after the restart and Colab
+    # only shows "await connected: disconnected".
+    sources, order = notebook_cells()
+    install = sources["usa-seed2-005"]
+    assert "'ipython>=8'" not in install and "ipython>=" not in install
+    for name in ("ipython", "ipykernel", "tornado", "pyzmq", "prompt-toolkit"):
+        assert f"'{name}'" in install
+    first_install = install.index("'--require-hashes'")
+    assert install.index("KERNEL_VERSIONS = installed_versions(KERNEL_PACKAGES)") < first_install
+    last_install = install.index("'scipy>=1.11'")
+    assert last_install < install.index("KERNEL_CHANGED = ") < install.index("STALE_PACKAGES")
+    assert "'--no-deps'" in install
+
+
 def test_section_6_is_off_by_default_and_only_runs_when_asked():
     sources, _ = notebook_cells()
     holdout = sources["usa-seed2-015"]
