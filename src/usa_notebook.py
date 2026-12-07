@@ -238,7 +238,7 @@ def evaluate_api_pilot(root, output_dir, reference_path=None, pipeline=None, *, 
             for frame in reference['frames']:
                 path = Path(root)/'originales'/frame['photo']
                 response = client.post('/api/recognize', data={'country':country, 'garita':'Diagnostic',
-                    'capture_session':str(uuid.uuid4()), 'frame_id':frame['photo']},
+                    'capture_session':str(uuid.uuid4()), 'frame_id':frame['photo'][:64]},  # the handler accepts 64 characters
                     files={'file':(frame['photo'], path.read_bytes(), 'image/jpeg')})
                 if response.status_code != 200:
                     raise RuntimeError(f"The recognition handler failed for {frame['photo']}: HTTP {response.status_code}")
@@ -299,6 +299,7 @@ def evaluate_api_pilot(root, output_dir, reference_path=None, pipeline=None, *, 
     scope = 'reused eight-photo development pilot through the real USA API' if country == 'usa' else 'Canadian development pilot through the recognition API'
     report = dict(scope=scope, country=country, independent_final_test=False,
         original_images_reused=True if country == 'usa' else reference.get('original_images_reused'), source_images_limit=MAX_PILOT_IMAGES,
+        reference_review=reference.get('reference_review'),
         model={key:profile[key] for key in ('seed','artifact_repository','artifact_revision','detector_sha256','metadata_sha256','ocr_sha256')},
         detector_threshold=DETECTOR_THRESHOLD, ocr_threshold=OCR_THRESHOLD, counts=counts,
         confidence_intervals_95=intervals, packages=profile['packages'],
