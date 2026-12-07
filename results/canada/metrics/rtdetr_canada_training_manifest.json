@@ -1,0 +1,21 @@
+{
+  "architecture": "RT-DETRv2-S",
+  "backbone": "ResNet-18vd",
+  "training_library": "Transformers + PyTorch",
+  "inference_runtime": "OpenVINO Runtime Python API",
+  "base_checkpoint": "merve/license-plates-rtdetrv2",
+  "base_license": "Apache-2.0",
+  "country": "canada",
+  "dataset_dir": "<colab-workspace>/datasets/manual_scene_coco",
+  "train_images": 83,
+  "validation_images": 22,
+  "epochs_requested": 50,
+  "early_stopping_patience": 8,
+  "batch_size": 4,
+  "learning_rate": 5.571404116887728e-05,
+  "weight_decay": 9.505728492950017e-05,
+  "seed": 0,
+  "best_model_checkpoint": "<colab-workspace>/research_runs/seed_0/trainer/checkpoint-231",
+  "transformers_checkpoint": "<colab-workspace>/research_runs/seed_0/transformers",
+  "openvino_model": "<colab-workspace>/research_runs/seed_0/openvino/openvino_model.xml"
+}
