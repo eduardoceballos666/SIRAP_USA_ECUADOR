@@ -1,0 +1,88 @@
+{
+  "scope": "Canadian development pilot through the recognition API",
+  "country": "canada",
+  "independent_final_test": false,
+  "original_images_reused": false,
+  "source_images_limit": 8,
+  "reference_review": "Plate numbers and provinces were transcribed by Claude from the photographs on 2026-12-07 and are pending confirmation by Eduardo. Correct any value here before relying on the scores.",
+  "model": {
+    "seed": 2,
+    "artifact_repository": "eduardoceballos/SIRAP_USA_seed2",
+    "artifact_revision": "ceaf7b0c692df45f9692ac0817571ea006dd8c08",
+    "detector_sha256": {
+      "openvino_model.xml": "8eaaad4be89f1d4ac9ff3838d57ea20b66d40f1af3751078f7f628433343ba6c",
+      "openvino_model.bin": "85d6492a0fcc1661514fc81676afe65ecb379cc97885e13eaf87f2d5a49bd0af"
+    },
+    "metadata_sha256": {
+      "sirap_openvino.json": "9c7c3c3355157b8ba652f7524dbb5a371aeede6996f4374f6cb5d5a645167c0d",
+      "sirap_training.json": "ef928b6f9f8a9696bff3a500a2d5ff6dce17c15ce1d833348be1122b83989767"
+    },
+    "ocr_sha256": {
+      "cct_s_v2_global.onnx": "384bbbd2cea3ef54761d3df70822ef3a349ee1a112aeafddbe0e3ba06bc6e47b",
+      "cct_s_v2_global_plate_config.yaml": "0335c74a305173bb6f393efed0fde03cadeaa0b649ed8e19f431016d8232d0a6"
+    }
+  },
+  "detector_threshold": 0.7,
+  "ocr_threshold": 0.94,
+  "counts": {
+    "source_images": 8,
+    "confirmed_plates": 9,
+    "complete_scenes": 8,
+    "complete_scene_tp": 8,
+    "complete_scene_fn": 1,
+    "complete_scene_fp": 0,
+    "matched_plates": 8,
+    "serial_exact": 8,
+    "known_serials": 8,
+    "serial_character_errors": 0,
+    "reference_characters": 53,
+    "state_exact": 2,
+    "known_states": 8,
+    "state_predictions_on_known": 2,
+    "wrong_state_assignments": 0,
+    "known_state_serial_pairs": 8,
+    "pair_exact_confident": 2
+  },
+  "confidence_intervals_95": {
+    "serial_exact": {
+      "wilson": {
+        "lower": 0.6755924351161198,
+        "upper": 1.0,
+        "method": "Wilson score 95%"
+      },
+      "image_cluster_bootstrap": {
+        "lower": 1.0,
+        "upper": 1.0,
+        "method": "paired image-cluster percentile bootstrap 95%",
+        "resamples": 5000
+      }
+    },
+    "state_exact": {
+      "wilson": {
+        "lower": 0.07147921275210906,
+        "upper": 0.5907245696898311,
+        "method": "Wilson score 95%"
+      },
+      "image_cluster_bootstrap": {
+        "lower": 0.0,
+        "upper": 0.625,
+        "method": "paired image-cluster percentile bootstrap 95%",
+        "resamples": 5000
+      }
+    }
+  },
+  "packages": {
+    "openvino": "2026.4.1",
+    "fast-plate-ocr": "1.1.0",
+    "onnxruntime": "1.31.1"
+  },
+  "reference_sha256": "67457e697f56b77a2d47668d484fdd8e8d9777d6338ca130cccbdaf912b743db",
+  "elapsed_seconds": 59.72732140900007,
+  "access_operations": 0,
+  "notes": [
+    "Unresolved scenes are excluded from complete-scene detection counts.",
+    "OCR denominators include only matched detections with a known reference for that field.",
+    "This development set does not establish independent model accuracy.",
+    "No empty-scene false-alarm estimate, independent final test or physical barrier test."
+  ]
+}
