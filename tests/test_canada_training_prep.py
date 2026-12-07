@@ -526,6 +526,7 @@ def test_section_1_installs_the_datasets_library_and_explains_the_automatic_rest
     assert "'datasets>=2.19'" in install and "'scipy>=1.11'" in install
     # The restart is automatic (the kernel ends itself); it says so, and what to do once Colab reconnects, first.
     assert "expected on a new runtime, not a bug" in install and "Ejecutar todas" in install
+    assert "always starting again from sections 0, 1 and 2" in install
     assert "await connected: disconnected" in install
     kill = install.index("os.kill(os.getpid(), 9)")
     assert install.index("print('=' * 78)") < install.index("sys.stdout.flush()") < kill
@@ -565,6 +566,18 @@ def test_sections_15_17_and_18_skip_with_a_message_when_data_or_model_is_missing
         assert "raise RuntimeError" not in code
         assert f"if {flag} and not (DATA_READY and globals().get('SHARED_RUNTIME_READY', False)):" in code
         assert code.index("skipped: it needs the validation split") < code.index(f"elif {flag}:")
+
+
+def test_section_20_after_a_restart_asks_for_sections_0_to_2_not_that_it_is_disabled(capsys):
+    # After section 1 restarts the session, only this cell's own defaults exist: on, with no paths.
+    sources, _ = notebook_cells()
+    called = []
+    ns = dict(evaluate_api_pilot=lambda *a, **k: called.append(a), get_runtime_pipeline=lambda: called.append("pipeline"))
+    exec(compile(sources["usa-seed2-051"], "section 20", "exec"), ns)
+    out = capsys.readouterr().out
+    assert called == [] and ns["pilot8_report"] is None
+    assert "disabled" not in out and "Section 20 skipped. Missing:" in out
+    assert "sections 0-2 in this session" in out and "Run 0, 1 and 2, then 13, then this section" in out
 
 
 def test_section_20_without_the_bundle_or_the_model_says_what_is_missing(tmp_path, capsys):
