@@ -525,6 +525,65 @@ def test_section_1_never_changes_the_packages_colabs_kernel_runs_on():
     assert "'--no-deps'" in install
 
 
+def _section_13_helpers(monkeypatch, responses, env_token=""):
+    """Run section 13's helper definitions with fake Hugging Face answers; returns (namespace, requests made)."""
+    import requests as real_requests
+    sources, order = notebook_cells()
+    code = sources["usa-seed2-028"]
+    helpers = code[: code.index("if not RUN_MODEL_DIAGNOSTICS:")]
+    calls = []
+
+    def answer(method):
+        def fake(url, headers=None, **kwargs):
+            calls.append((method, url, headers))
+            status, body = responses[method]
+            if isinstance(status, Exception):
+                raise status
+            return type("Response", (), {"status_code": status, "ok": status < 400, "json": lambda self: body})()
+        return fake
+
+    monkeypatch.setattr(real_requests, "get", answer("get"))
+    monkeypatch.setattr(real_requests, "head", answer("head"))
+    monkeypatch.delenv("SIRAP_USA_DETECTOR_DIR", raising=False)
+    if env_token:
+        monkeypatch.setenv("SIRAP_USA_MODEL_TOKEN", env_token)
+    else:
+        monkeypatch.delenv("SIRAP_USA_MODEL_TOKEN", raising=False)
+    namespace = {"json": json, "os": __import__("os"), "Path": Path, "REPO_ROOT": NOTEBOOK.parents[2]}
+    exec(compile(helpers, "section 13", "exec"), namespace)
+    return namespace, calls
+
+
+def test_section_13_says_exactly_why_the_application_model_cannot_be_read(monkeypatch):
+    ok = {"get": (200, {"name": "eduardo", "auth": {"accessToken": {"role": "fineGrained"}}}), "head": (200, {})}
+    ns, calls = _section_13_helpers(monkeypatch, ok, env_token='  "hf_abc123"\n')
+    token = ns["current_model_token"]()
+    assert token == "hf_abc123" and __import__("os").environ["SIRAP_USA_MODEL_TOKEN"] == "hf_abc123"
+    assert ns["model_access_problem"](token) == ""
+    assert calls[-1][1].endswith("/eduardoceballos/SIRAP_USA_seed2/resolve/ceaf7b0c692df45f9692ac0817571ea006dd8c08/sirap_openvino.json")
+    assert ns["model_access_problem"]("") .startswith("add the Colab secret SIRAP_USA_MODEL_TOKEN")
+    ns, _ = _section_13_helpers(monkeypatch, {"get": (401, {}), "head": (401, {})})
+    assert "does not accept the token" in ns["model_access_problem"]("hf_bad")
+    ns, _ = _section_13_helpers(monkeypatch, {"get": ok["get"], "head": (404, {})})
+    problem = ns["model_access_problem"]("hf_scoped")
+    assert "the token works (account eduardo, type fineGrained) but cannot read eduardoceballos/SIRAP_USA_seed2" in problem
+    assert "hf_scoped" not in problem
+    import requests as real_requests
+    ns, _ = _section_13_helpers(monkeypatch, {"get": (real_requests.ConnectionError("x"), {}), "head": (200, {})})
+    assert "could not be reached" in ns["model_access_problem"]("hf_x")
+
+
+def test_section_13_loads_only_after_the_token_check_and_14_25_need_the_loaded_model():
+    sources, order = notebook_cells()
+    code = sources["usa-seed2-028"]
+    assert code.index("SHARED_RUNTIME_READY = False") < code.index("model_access_problem(current_model_token())")
+    assert code.index("model_access_problem(current_model_token())") < code.index("runtime_pipeline = get_runtime_pipeline()")
+    assert "print(token" not in code and "print(value" not in code
+    for cid in ("usa-seed2-030", "usa-seed2-063"):
+        assert sources[cid].startswith("if SHARED_RUNTIME_READY:")
+    assert 'os.environ.get("SIRAP_CANADA_RUN_MODEL", "1") == "1"' in sources["usa-seed2-003"]
+
+
 def test_section_6_is_off_by_default_and_only_runs_when_asked():
     sources, _ = notebook_cells()
     holdout = sources["usa-seed2-015"]
