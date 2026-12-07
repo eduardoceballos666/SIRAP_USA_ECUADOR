@@ -525,6 +525,42 @@ def test_section_1_never_changes_the_packages_colabs_kernel_runs_on():
     assert "'--no-deps'" in install
 
 
+def test_sections_19_20_and_22_read_the_pilot_bundle_as_canadian():
+    sources, _ = notebook_cells()
+    for cid in ("usa-seed2-049", "usa-seed2-055"):
+        assert "load_pilot_reference(PILOT8_ROOT,PILOT8_REFERENCE,country='canada')" in sources[cid]
+    code = sources["usa-seed2-051"]
+    assert "get_runtime_pipeline(),country='canada')" in code
+    assert code.index("Path(PILOT8_REFERENCE).is_file()") < code.index("evaluate_api_pilot(")
+    assert code.index("globals().get('SHARED_RUNTIME_READY', False)") < code.index("evaluate_api_pilot(")
+    assert "os.environ.get('SIRAP_NOTEBOOK_RUN_PILOT8','1') == '1'" in sources["usa-seed2-003"]
+
+
+def test_sections_15_17_and_18_skip_with_a_message_when_data_or_model_is_missing():
+    sources, _ = notebook_cells()
+    for cid, flag in (("usa-seed2-032", "RUN_VALIDATION_AUDIT"), ("usa-seed2-045", "RUN_ROBUSTNESS_TEST"),
+                      ("usa-seed2-047", "RUN_LATENCY_TEST")):
+        code = sources[cid]
+        assert "raise RuntimeError" not in code
+        assert f"if {flag} and not (DATA_READY and globals().get('SHARED_RUNTIME_READY', False)):" in code
+        assert code.index("skipped: it needs the validation split") < code.index(f"elif {flag}:")
+
+
+def test_section_20_without_the_bundle_or_the_model_says_what_is_missing(tmp_path, capsys):
+    from pathlib import Path
+    sources, _ = notebook_cells()
+    called = []
+    ns = dict(RUN_8_IMAGE_PILOT=True, PILOT8_ROOT=tmp_path, PILOT8_REFERENCE=tmp_path / "referencia_humana_8_fotos.json",
+              PILOT8_OUTPUT_DIR=tmp_path / "out", DRIVE_PRIVATE_EVALUATION_DIR=None, METRICS_DIR=None,
+              SHARED_RUNTIME_READY=False, Path=Path, evaluate_api_pilot=lambda *a, **k: called.append(a),
+              get_runtime_pipeline=lambda: called.append("pipeline"))
+    exec(compile(sources["usa-seed2-051"], "section 20", "exec"), ns)
+    out = capsys.readouterr().out
+    assert called == [] and ns["pilot8_report"] is None
+    assert "Section 20 skipped. Missing:" in out
+    assert "referencia_humana_8_fotos.json was not found" in out and "section 13 did not load it" in out
+
+
 def _section_13_helpers(monkeypatch, responses, env_token="", colab=None):
     """Run section 13's helper definitions with fake Hugging Face answers and, optionally, fake Colab secrets.
 

@@ -119,6 +119,37 @@ def test_incomplete_scenes_are_not_scored_as_complete_detector_references(tmp_pa
     assert report['counts']['serial_exact']==1
 
 
+def test_canadian_pilot_scores_provinces_and_carries_the_reference_review(tmp_path,monkeypatch):
+    images=tmp_path/'originales';images.mkdir()
+    path=images/('London-Ontario-Police-stock-image-3-Sept.-11-2021-Sawyer-Bogdan-scene.png')  # longer than 64
+    Image.new('RGB',(300,200),'green').save(path)
+    review='Transcribed by Claude; pending confirmation.'
+    frame=dict(photo=path.name,original_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+        scene_complete_for_detector_scoring=True,annotations=[
+            dict(box_xyxy_original_pixels=[10,10,150,70],serial_gt='CDDH192',jurisdiction_gt='ON'),
+            dict(box_xyxy_original_pixels=[200,150,260,190],legible=False)])
+    (tmp_path/'referencia_humana_8_fotos.json').write_text(json.dumps(dict(country='canada',
+        original_images_reused=False,reference_review=review,frames=[frame])))
+    with pytest.raises(ValueError,match='supported issuing'):notebook.load_pilot_reference(tmp_path)  # read as USA
+    assert notebook.load_pilot_reference(tmp_path,country='canada')[0]['frames'][0]['photo']==path.name
+    monkeypatch.setattr(notebook,'runtime_profile',lambda pipeline:dict(seed=2,
+        artifact_repository='synthetic/model',artifact_revision='0'*40,
+        detector_sha256={},metadata_sha256={},ocr_sha256={},packages={}))
+    reading=Recognition(plate='CDDH192',plate_raw='CDDH192',ocr_confidence=.99,ocr_mean_confidence=.99,
+        det_confidence=.9,box=(10,10,150,70),country='canada',jurisdiction='ON',identity_key=None,
+        lookup_key=None,detector='Synthetic diagnostic model')
+    pipeline,_=synthetic_pipeline(reading)
+    out=tmp_path/'private'
+    report=notebook.evaluate_api_pilot(tmp_path,out,pipeline=pipeline,country='canada')
+    assert report['country']=='canada' and report['reference_review']==review
+    assert report['counts']['serial_exact']==report['counts']['state_exact']==1
+    assert report['counts']['complete_scene_tp']==1 and report['counts']['complete_scene_fn']==1  # the unreadable plate
+    assert report['counts']['known_serials']==1 and report['access_operations']==0
+    summary=(out/'canada_seed2_pilot_summary.json').read_text()
+    assert 'CDDH192' not in summary and path.name not in summary
+    assert 'CDDH192' in (out/'canada_seed2_pilot_private_rows.csv').read_text(encoding='utf-8-sig')
+
+
 def without_ipython_commands(source):
     """Replace Colab/Jupyter shell escapes (``!pip ...``) and line magics (``%cd ...``) by ``pass``.
 
