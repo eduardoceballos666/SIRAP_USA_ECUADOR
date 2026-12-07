@@ -180,7 +180,12 @@ def test_the_notebook_publishes_after_training_and_at_the_end():
     assert ids.index("canada-publish-candidate-run") == ids.index("usa-seed2-026") + 2
     assert ids.index("canada-publish-metrics-run") > ids.index("canada-save-metrics")
     assert "PUBLISH_RESULTS = os.environ.get('SIRAP_CANADA_PUBLISH', '1') == '1'" in sources["usa-seed2-003"]
-    code = sources["canada-publish-candidate-run"]
-    assert "get_secret('HF_TOKEN')" in code and "get_secret('GITHUB_TOKEN')" in code
-    assert "print(HF_PUBLISH_TOKEN" not in code and "print(GITHUB_PUBLISH_TOKEN" not in code
+    # The helper lives in section 2, so the last cell also works when sections 3-12 were skipped.
+    paths = sources["usa-seed2-007"]
+    assert "get_secret('HF_TOKEN')" in paths and "get_secret('GITHUB_TOKEN')" in paths
+    assert "def publish_metrics_to_github(paths, message):" in paths
+    assert "def publish_metrics_to_github" not in sources["canada-publish-candidate-run"]
+    for code in (paths, sources["canada-publish-candidate-run"]):
+        assert "print(HF_PUBLISH_TOKEN" not in code and "print(GITHUB_PUBLISH_TOKEN" not in code
+    assert "publish.upload_candidate(EXPERIMENT_OUTPUT, HF_PUBLISH_TOKEN" in sources["canada-publish-candidate-run"]
     assert "publish_metrics_to_github(written_this_run" in sources["canada-publish-metrics-run"]

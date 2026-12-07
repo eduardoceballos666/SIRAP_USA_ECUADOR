@@ -561,6 +561,16 @@ def test_sections_19_20_and_22_read_the_pilot_bundle_through_the_canadian_wrappe
     assert "os.environ.get('SIRAP_NOTEBOOK_RUN_PILOT8','1') == '1'" in sources["usa-seed2-003"]
 
 
+def test_cells_after_section_12_do_not_need_names_only_sections_3_to_12_define():
+    # People often run 0-2 and then jump to 13 or later; these names used to come from 4.2, 10 and 12.1.
+    sources, _ = notebook_cells()
+    paths = sources["usa-seed2-007"]
+    assert "CROPS_CSV=DRIVE_DATA_ROOT/'manual_crop_references.csv'" in paths
+    assert "def publish_metrics_to_github(paths, message):" in paths
+    final = sources["usa-seed2-055"]
+    assert final.index("SELECTED_MODEL=globals().get('SELECTED_MODEL') or validate_selection()") < final.index("SELECTED_MODEL['artifact_revision']")
+
+
 def test_every_notebook_call_fits_the_function_section_2_imports():
     # A call with an argument the imported function does not take fails only in Colab, with the private model loaded.
     import ast
