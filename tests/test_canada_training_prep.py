@@ -577,7 +577,7 @@ def test_section_22_checks_its_helpers_before_it_records_the_one_time_attempt(tm
     sources, _ = notebook_cells()
     code = sources["usa-seed2-055"]
     assert "INDEPENDENT_COCO_DIR=DRIVE_DATA_ROOT/'independent_coco'" in code
-    assert "RUN_FINAL_TEST_EVALUATION = False" in code  # still one deliberate switch
+    assert "RUN_FINAL_TEST_EVALUATION = False" in code  # still one deliberate switch (and the test is already done)
     assert code.index("needed=[name for name in") < code.index("attempt.open('x'")
     ns = dict(json=json_module, Path=Path, METRICS_DIR=tmp_path, DRIVE_DATA_ROOT=tmp_path,
               validate_selection=lambda: {"artifact_revision": "c" * 40})
