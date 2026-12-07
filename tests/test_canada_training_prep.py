@@ -571,6 +571,22 @@ def test_cells_after_section_12_do_not_need_names_only_sections_3_to_12_define()
     assert final.index("SELECTED_MODEL=globals().get('SELECTED_MODEL') or validate_selection()") < final.index("SELECTED_MODEL['artifact_revision']")
 
 
+def test_section_22_checks_its_helpers_before_it_records_the_one_time_attempt(tmp_path):
+    import json as json_module
+    from pathlib import Path
+    sources, _ = notebook_cells()
+    code = sources["usa-seed2-055"]
+    assert "INDEPENDENT_COCO_DIR=DRIVE_DATA_ROOT/'independent_coco'" in code
+    assert "RUN_FINAL_TEST_EVALUATION = False" in code  # still one deliberate switch
+    assert code.index("needed=[name for name in") < code.index("attempt.open('x'")
+    ns = dict(json=json_module, Path=Path, METRICS_DIR=tmp_path, DRIVE_DATA_ROOT=tmp_path,
+              validate_selection=lambda: {"artifact_revision": "c" * 40})
+    run = code.replace("RUN_FINAL_TEST_EVALUATION = False", "RUN_FINAL_TEST_EVALUATION = True")
+    with pytest.raises(RuntimeError, match="Nothing was run or recorded. First run sections 13, 15 and 20"):
+        exec(compile(run, "section 22", "exec"), ns)
+    assert list(tmp_path.iterdir()) == []  # no attempt marker, no report
+
+
 def test_every_notebook_call_fits_the_function_section_2_imports():
     # A call with an argument the imported function does not take fails only in Colab, with the private model loaded.
     import ast
