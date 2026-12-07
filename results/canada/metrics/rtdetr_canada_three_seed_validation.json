@@ -1,0 +1,36 @@
+{
+  "candidates": [
+    {
+      "seed": 0,
+      "run_dir": "<colab-workspace>/research_runs/seed_0",
+      "map50_95": 0.6660496294935024,
+      "map50": 0.9341583204011553,
+      "recall": 1.0,
+      "precision": 0.011682242990654205
+    },
+    {
+      "seed": 1,
+      "run_dir": "<colab-workspace>/research_runs/seed_1",
+      "map50_95": 0.6347878481434784,
+      "map50": 0.9276528443245373,
+      "recall": 1.0,
+      "precision": 0.011363636363636364
+    },
+    {
+      "seed": 2,
+      "run_dir": "<colab-workspace>/research_runs/seed_2",
+      "map50_95": 0.6510259602490508,
+      "map50": 0.938382684206796,
+      "recall": 1.0,
+      "precision": 0.01147842056932966
+    }
+  ],
+  "selected": {
+    "seed": 0,
+    "run_dir": "<colab-workspace>/research_runs/seed_0",
+    "map50_95": 0.6660496294935024,
+    "map50": 0.9341583204011553,
+    "recall": 1.0,
+    "precision": 0.011682242990654205
+  }
+}
