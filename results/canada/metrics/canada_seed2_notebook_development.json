@@ -77,7 +77,7 @@
     "onnxruntime": "1.31.1"
   },
   "reference_sha256": "67457e697f56b77a2d47668d484fdd8e8d9777d6338ca130cccbdaf912b743db",
-  "elapsed_seconds": 59.72732140900007,
+  "elapsed_seconds": 34.918995583000026,
   "access_operations": 0,
   "notes": [
     "Unresolved scenes are excluded from complete-scene detection counts.",
