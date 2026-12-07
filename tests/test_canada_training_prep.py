@@ -547,15 +547,48 @@ def test_section_1_never_changes_the_packages_colabs_kernel_runs_on():
     assert "'--no-deps'" in install
 
 
-def test_sections_19_20_and_22_read_the_pilot_bundle_as_canadian():
+def test_sections_19_20_and_22_read_the_pilot_bundle_through_the_canadian_wrappers():
+    # Section 2 imports these from src.canada_notebook, which already reads the bundle as Canadian.
     sources, _ = notebook_cells()
+    assert "evaluate_api_pilot,load_pilot_reference" in sources["usa-seed2-007"]
+    assert "from src.canada_notebook import" in sources["usa-seed2-007"]
     for cid in ("usa-seed2-049", "usa-seed2-055"):
-        assert "load_pilot_reference(PILOT8_ROOT,PILOT8_REFERENCE,country='canada')" in sources[cid]
+        assert "load_pilot_reference(PILOT8_ROOT,PILOT8_REFERENCE)" in sources[cid]
     code = sources["usa-seed2-051"]
-    assert "get_runtime_pipeline(),country='canada')" in code
+    assert "evaluate_api_pilot(PILOT8_ROOT,PILOT8_OUTPUT_DIR,PILOT8_REFERENCE,get_runtime_pipeline())" in code
     assert code.index("Path(PILOT8_REFERENCE).is_file()") < code.index("evaluate_api_pilot(")
     assert code.index("globals().get('SHARED_RUNTIME_READY', False)") < code.index("evaluate_api_pilot(")
     assert "os.environ.get('SIRAP_NOTEBOOK_RUN_PILOT8','1') == '1'" in sources["usa-seed2-003"]
+
+
+def test_every_notebook_call_fits_the_function_section_2_imports():
+    # A call with an argument the imported function does not take fails only in Colab, with the private model loaded.
+    import ast
+    import inspect
+    import re
+    from src import canada_notebook
+    sources, order = notebook_cells()
+    imported = re.search(r"from src\.canada_notebook import \(([^)]*)\)", sources["usa-seed2-007"]).group(1)
+    names = {name.strip() for name in imported.split(",") if name.strip()}
+    assert {"evaluate_api_pilot", "load_pilot_reference"} <= names
+    checked = 0
+    for cid in order:
+        code = "\n".join("pass" if line.lstrip().startswith(("!", "%")) else line for line in sources[cid].splitlines())
+        try:
+            tree = ast.parse(code)
+        except SyntaxError:
+            continue  # markdown
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in names:
+                if any(isinstance(a, ast.Starred) for a in node.args) or any(k.arg is None for k in node.keywords):
+                    continue
+                signature = inspect.signature(getattr(canada_notebook, node.func.id))
+                try:
+                    signature.bind(*node.args, **{k.arg: k.value for k in node.keywords})
+                except TypeError as problem:
+                    raise AssertionError(f"{cid}: {node.func.id}(...) does not fit {signature}: {problem}")
+                checked += 1
+    assert checked >= 4
 
 
 def test_sections_15_17_and_18_skip_with_a_message_when_data_or_model_is_missing():
