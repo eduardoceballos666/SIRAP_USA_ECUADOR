@@ -1,0 +1,96 @@
+{
+  "map50_95": 0.570054070159909,
+  "map50": 0.9177864214992929,
+  "map75": 0.6107554246583337,
+  "map50_95_small": 0.0,
+  "map50_95_medium": 0.6247508682445934,
+  "map50_95_large": 0.6278462101241052,
+  "images": 14,
+  "plates": 15,
+  "predictions": 1009,
+  "tp": 14,
+  "fp": 889,
+  "fn": 1,
+  "ignored_predictions": 0,
+  "precision": 0.015503875968992248,
+  "recall": 0.9333333333333333,
+  "f1": 0.030501089324618733,
+  "operating_threshold": 0.7,
+  "operating_iou": 0.5,
+  "max_detections_per_image": 100,
+  "metric_note": "AP uses all supplied scores; P/R/F1 use matches at the stated confidence and IoU. Undefined AP/recall are null; precision with no predictions is zero.",
+  "max_prediction_confidence": 0.9505370259284973,
+  "predictions_at_operating_threshold": 1009,
+  "country": "canada",
+  "detector": "RT-DETRv2-S",
+  "inference_runtime": "OpenVINO Runtime",
+  "checkpoint": "<repo>/models/shared/detector/rtdetrv2_s/seed_2/openvino/openvino_model.xml",
+  "checkpoint_sha256": {
+    "openvino_model.xml": "8eaaad4be89f1d4ac9ff3838d57ea20b66d40f1af3751078f7f628433343ba6c",
+    "openvino_model.bin": "85d6492a0fcc1661514fc81676afe65ecb379cc97885e13eaf87f2d5a49bd0af",
+    "sirap_openvino.json": "9c7c3c3355157b8ba652f7524dbb5a371aeede6996f4374f6cb5d5a645167c0d"
+  },
+  "split": "test",
+  "threshold_for_ap": 0.001,
+  "split_sha256": "ce8f08ad39d54f351c06dc862ed85884e874c37f17f5b668783d244abd13314c",
+  "source_categories": 1,
+  "evaluated_classes": [
+    "license_plate"
+  ],
+  "dataset_scope": "unspecified",
+  "imagenes": 14,
+  "placas": 15,
+  "map50_95_pequenas": 0.0,
+  "map50_95_medianas": 0.6247508682445934,
+  "map50_95_grandes": 0.6278462101241052,
+  "model_seed": 2,
+  "artifact_revision": "ceaf7b0c692df45f9692ac0817571ea006dd8c08",
+  "independent_source_review": {
+    "country": "canada",
+    "reference_completed": true,
+    "previously_used_for_training_or_tuning": false,
+    "source_recording_id": "canada-web-scenes-test-split-not-in-pilot-20261207",
+    "source": "14 photos of the held-out test split of datasets/canada/manual_scene_annotations.csv that are not in the eight-photo pilot (private/canada/evaluation/pilot8).",
+    "independence_limits": "Same web collection as the training photos, not a separate recording. Two photos show the same car (2011_ASA_AutoX_ASA_IMG_1868 and _1870).",
+    "boxes": "Human boxes from manual_scene_annotations.csv. On 2026-12-07 Claude checked every photo for a visible plate without a box.",
+    "excluded": {
+      "Dark-Grey_2010_Jeep_Liberty_with_Ontario_Registration_Plate.jpg": "a visible plate in the background (the Dodge Durango) has no box"
+    },
+    "chosen_by": "Eduardo, on 2026-12-07, knowing it is a weaker claim of independence than a separate recording"
+  },
+  "ocr_threshold": 0.94,
+  "operational_detection_counts": {
+    "tp": 13,
+    "fp": 2,
+    "fn": 2,
+    "precision": 0.8666666666666667,
+    "recall": 0.8666666666666667,
+    "f1": 0.8666666666666667
+  },
+  "precision_wilson_95": {
+    "method": "Wilson score",
+    "confidence_level": 0.95,
+    "lower": 0.6211801716767764,
+    "upper": 0.9626387408969346
+  },
+  "recall_wilson_95": {
+    "method": "Wilson score",
+    "confidence_level": 0.95,
+    "lower": 0.6211801716767764,
+    "upper": 0.9626387408969346
+  },
+  "precision_image_bootstrap_95": {
+    "method": "paired percentile bootstrap",
+    "confidence_level": 0.95,
+    "n_resamples": 5000,
+    "lower": 0.7222222222222222,
+    "upper": 1.0
+  },
+  "recall_image_bootstrap_95": {
+    "method": "paired percentile bootstrap",
+    "confidence_level": 0.95,
+    "n_resamples": 5000,
+    "lower": 0.6875,
+    "upper": 1.0
+  }
+}
