@@ -525,8 +525,12 @@ def test_section_1_never_changes_the_packages_colabs_kernel_runs_on():
     assert "'--no-deps'" in install
 
 
-def _section_13_helpers(monkeypatch, responses, env_token=""):
-    """Run section 13's helper definitions with fake Hugging Face answers; returns (namespace, requests made)."""
+def _section_13_helpers(monkeypatch, responses, env_token="", colab=None):
+    """Run section 13's helper definitions with fake Hugging Face answers and, optionally, fake Colab secrets.
+
+    ``colab`` is None outside Colab, a string for the secret's value, or an exception class name Colab raises."""
+    import os
+    import types
     import requests as real_requests
     sources, order = notebook_cells()
     code = sources["usa-seed2-028"]
@@ -549,35 +553,76 @@ def _section_13_helpers(monkeypatch, responses, env_token=""):
         monkeypatch.setenv("SIRAP_USA_MODEL_TOKEN", env_token)
     else:
         monkeypatch.delenv("SIRAP_USA_MODEL_TOKEN", raising=False)
-    namespace = {"json": json, "os": __import__("os"), "Path": Path, "REPO_ROOT": NOTEBOOK.parents[2]}
+    if colab is None:
+        monkeypatch.setitem(sys.modules, "google.colab", None)  # import fails: not in Colab
+    else:
+        userdata = types.ModuleType("google.colab.userdata")
+        errors = {name: type(name, (Exception,), {}) for name in ("NotebookAccessError", "SecretNotFoundError")}
+
+        def get(key):
+            assert key == "SIRAP_USA_MODEL_TOKEN"
+            if colab in errors:
+                raise errors[colab](key)
+            return colab
+
+        userdata.get = get
+        package = types.ModuleType("google.colab")
+        package.userdata = userdata
+        monkeypatch.setitem(sys.modules, "google.colab", package)
+        monkeypatch.setitem(sys.modules, "google.colab.userdata", userdata)
+    namespace = {"json": json, "os": os, "Path": Path, "REPO_ROOT": NOTEBOOK.parents[2]}
     exec(compile(helpers, "section 13", "exec"), namespace)
     return namespace, calls
 
 
+OK_ANSWERS = {"get": (200, {"name": "eduardo", "auth": {"accessToken": {"role": "write"}}}), "head": (200, {})}
+
+
+def test_in_colab_only_the_secret_counts_never_an_older_value_from_the_session(monkeypatch):
+    import os
+    ns, calls = _section_13_helpers(monkeypatch, OK_ANSWERS, env_token="hf_OLDrefreshedAway", colab=' "hf_NEWtoken12SYBv"\n')
+    token, described, problem = ns["current_model_token"]()
+    assert token == "hf_NEWtoken12SYBv" and os.environ["SIRAP_USA_MODEL_TOKEN"] == "hf_NEWtoken12SYBv" and problem == ""
+    assert described == "the Colab secret (hf_…SYBv, 17 characters)"
+    assert ns["model_access_problem"](token, described) == ""
+    assert calls[0][1].endswith("/eduardoceballos/SIRAP_USA_seed2/resolve/ceaf7b0c692df45f9692ac0817571ea006dd8c08/sirap_openvino.json")
+    assert calls[0][2] == {"Authorization": "Bearer hf_NEWtoken12SYBv"}
+
+
+def test_a_secret_colab_will_not_give_says_why_and_drops_the_older_value(monkeypatch):
+    import os
+    for error, expected in (("NotebookAccessError", 'switch on "Notebook access"'),
+                            ("SecretNotFoundError", "no Colab secret named exactly SIRAP_USA_MODEL_TOKEN")):
+        ns, _ = _section_13_helpers(monkeypatch, OK_ANSWERS, env_token="hf_OLDrefreshedAway", colab=error)
+        token, described, problem = ns["current_model_token"]()
+        assert token == "" and expected in problem and "SIRAP_USA_MODEL_TOKEN" not in os.environ
+    ns, _ = _section_13_helpers(monkeypatch, OK_ANSWERS, colab="   ")
+    assert "is empty" in ns["current_model_token"]()[2]
+    ns, _ = _section_13_helpers(monkeypatch, OK_ANSWERS, colab="github_pat_11ABCDEF")
+    problem = ns["current_model_token"]()[2]
+    assert "does not look like a Hugging Face token" in problem and "github_pat_11ABCDEF" not in problem
+
+
 def test_section_13_says_exactly_why_the_application_model_cannot_be_read(monkeypatch):
-    ok = {"get": (200, {"name": "eduardo", "auth": {"accessToken": {"role": "fineGrained"}}}), "head": (200, {})}
-    ns, calls = _section_13_helpers(monkeypatch, ok, env_token='  "hf_abc123"\n')
-    token = ns["current_model_token"]()
-    assert token == "hf_abc123" and __import__("os").environ["SIRAP_USA_MODEL_TOKEN"] == "hf_abc123"
-    assert ns["model_access_problem"](token) == ""
-    assert calls[-1][1].endswith("/eduardoceballos/SIRAP_USA_seed2/resolve/ceaf7b0c692df45f9692ac0817571ea006dd8c08/sirap_openvino.json")
-    assert ns["model_access_problem"]("") .startswith("add the Colab secret SIRAP_USA_MODEL_TOKEN")
+    ns, _ = _section_13_helpers(monkeypatch, OK_ANSWERS, env_token='  "hf_abc123xyz"\n')
+    token, described, problem = ns["current_model_token"]()  # outside Colab: the environment
+    assert token == "hf_abc123xyz" and described == "the environment (hf_…3xyz, 12 characters)" and problem == ""
     ns, _ = _section_13_helpers(monkeypatch, {"get": (401, {}), "head": (401, {})})
-    assert "does not accept the token" in ns["model_access_problem"]("hf_bad")
-    ns, _ = _section_13_helpers(monkeypatch, {"get": ok["get"], "head": (404, {})})
-    problem = ns["model_access_problem"]("hf_scoped")
-    assert "the token works (account eduardo, type fineGrained) but cannot read eduardoceballos/SIRAP_USA_seed2" in problem
-    assert "hf_scoped" not in problem
+    refused = ns["model_access_problem"]("hf_badtoken99", "the Colab secret (hf_…en99, 13 characters)")
+    assert "does not accept the token from the Colab secret (hf_…en99" in refused and "hf_badtoken99" not in refused
+    ns, _ = _section_13_helpers(monkeypatch, {"get": OK_ANSWERS["get"], "head": (404, {})})
+    scoped = ns["model_access_problem"]("hf_scoped", "the Colab secret")
+    assert "works (account eduardo, type write) but cannot read eduardoceballos/SIRAP_USA_seed2 (HTTP 404)" in scoped
     import requests as real_requests
-    ns, _ = _section_13_helpers(monkeypatch, {"get": (real_requests.ConnectionError("x"), {}), "head": (200, {})})
-    assert "could not be reached" in ns["model_access_problem"]("hf_x")
+    ns, _ = _section_13_helpers(monkeypatch, {"get": (200, {}), "head": (real_requests.ConnectionError("x"), {})})
+    assert "could not be reached" in ns["model_access_problem"]("hf_x", "the Colab secret")
 
 
 def test_section_13_loads_only_after_the_token_check_and_14_25_need_the_loaded_model():
     sources, order = notebook_cells()
     code = sources["usa-seed2-028"]
-    assert code.index("SHARED_RUNTIME_READY = False") < code.index("model_access_problem(current_model_token())")
-    assert code.index("model_access_problem(current_model_token())") < code.index("runtime_pipeline = get_runtime_pipeline()")
+    assert code.index("SHARED_RUNTIME_READY = False") < code.index("token, described, problem = current_model_token()")
+    assert code.index("problem = model_access_problem(token, described)") < code.index("runtime_pipeline = get_runtime_pipeline()")
     assert "print(token" not in code and "print(value" not in code
     for cid in ("usa-seed2-030", "usa-seed2-063"):
         assert sources[cid].startswith("if SHARED_RUNTIME_READY:")
