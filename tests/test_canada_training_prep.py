@@ -487,6 +487,27 @@ def test_section_1_restarts_the_session_when_colab_keeps_an_older_pillow_in_memo
     assert install.index("--require-hashes") < install.index("STALE_PACKAGES") < install.index("os.kill(os.getpid(), 9)")
 
 
+def test_section_1_forgets_repo_modules_left_in_memory_by_an_earlier_run(capsys):
+    # A second run in the same Colab session pulls new code, but Python keeps the modules it imported before.
+    import types
+    sources, _ = notebook_cells()
+    install = sources["usa-seed2-005"]
+    start, end = install.index("STALE_MODULES = "), install.index("# Colab's own kernel runs on these packages.")
+    assert install.index('"pull", "--ff-only"') < start
+    saved = dict(sys.modules)
+    try:
+        from src import usa_notebook as old
+        sys.modules["api.fake_old"] = types.ModuleType("api.fake_old")
+        exec(compile(install[start:end], "section 1", "exec"), {"sys": sys})
+        assert "src.usa_notebook" not in sys.modules and "api.fake_old" not in sys.modules
+        assert "pytest" in sys.modules  # nothing outside the repository is touched
+        from src import usa_notebook as fresh
+        assert fresh is not old and hasattr(fresh, "evaluate_api_pilot")
+        assert "Reloading" in capsys.readouterr().out
+    finally:
+        sys.modules.clear(); sys.modules.update(saved)
+
+
 def test_training_says_clearly_when_the_repo_folder_datasets_stands_in_for_the_library(monkeypatch):
     import types
     from src import train
