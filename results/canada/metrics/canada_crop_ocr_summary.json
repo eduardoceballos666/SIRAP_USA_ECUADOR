@@ -1,0 +1,28 @@
+{
+  "scope": "Canadian cropped plates with references typed by the operator; development reference, not an independent test",
+  "serial_model": "cct-s-v2-global-model",
+  "crops_in_folder": 57,
+  "crops_scored": 54,
+  "serial": {
+    "references": 54,
+    "exact": 41,
+    "accuracy": 0.7592592592592593,
+    "character_errors": 30
+  },
+  "jurisdiction": {
+    "references": 54,
+    "correct": 44,
+    "wrong": 0,
+    "unread": 10,
+    "accuracy": 0.8148148148148148,
+    "precision_when_read": 1.0
+  },
+  "provinces_without_references": [
+    "BC",
+    "NB",
+    "NL",
+    "PE",
+    "SK",
+    "YT"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "country": "canada",
+  "model_id": "merve/license-plates-rtdetrv2",
+  "objective": "map50_95_validation",
+  "best_value": 0.6593601345768094,
+  "best_params": {
+    "learning_rate": 5.622101050769535e-05,
+    "weight_decay": 0.00028476750658148526,
+    "batch_size": 4
+  },
+  "trial_count": 8,
+  "maximum_epochs_per_trial": 12,
+  "detector": "RT-DETRv2-S",
+  "inference_runtime": "OpenVINO Runtime"
+}
