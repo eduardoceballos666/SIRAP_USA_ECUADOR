@@ -571,6 +571,18 @@ def test_cells_after_section_12_do_not_need_names_only_sections_3_to_12_define()
     assert final.index("SELECTED_MODEL=globals().get('SELECTED_MODEL') or validate_selection()") < final.index("SELECTED_MODEL['artifact_revision']")
 
 
+def test_section_21_runs_by_default_and_says_why_when_it_does_not(capsys):
+    sources, _ = notebook_cells()
+    assert "os.environ.get('SIRAP_NOTEBOOK_RUN_ACCESS_CHECKS','1') == '1'" in sources["usa-seed2-003"]
+    called = []
+    ns = dict(run_access_flow_checks=lambda path: called.append(path))
+    exec(compile(sources["usa-seed2-053"], "section 21", "exec"), ns)  # after a restart: on, but no paths
+    assert called == [] and "run sections 0, 1 and 2 first" in capsys.readouterr().out
+    ns = dict(RUN_SOFTWARE_FLOW_CHECKS=False, run_access_flow_checks=lambda path: called.append(path))
+    exec(compile(sources["usa-seed2-053"], "section 21", "exec"), ns)
+    assert called == [] and "disabled (SIRAP_NOTEBOOK_RUN_ACCESS_CHECKS=0)" in capsys.readouterr().out
+
+
 def test_every_notebook_call_fits_the_function_section_2_imports():
     # A call with an argument the imported function does not take fails only in Colab, with the private model loaded.
     import ast
