@@ -30,7 +30,7 @@
 
 ## Canada
 
-Select **Canada** at login to use the Canadian registry, recognition, access lists, dashboard and history. Records use the issuing province or territory and serial, for example `CA:ON:DEMO123`. The profile starts with the USA-trained seed-2 detector and global OCR. Canadian validation is pending and automatic opening is disabled. The user manual mentions the Canadian profile in section 1.5. [Integration guide](docs/canada_app_integration.md) · [Canadian notebook](notebooks/canada/) · [Data](datasets/canada/).
+Select **Canada** at login to use the Canadian registry, recognition, access lists, dashboard and history. Records use the issuing province or territory and serial, for example `CA:ON:DEMO123`. The profile starts with the USA-trained seed-2 detector and global OCR. Automatic opening is disabled. The user manual mentions the Canadian profile in section 1.5. [Integration guide](docs/canada_app_integration.md) · [Canadian notebook](notebooks/canada/) · [Data](datasets/canada/).
 
 ## What SIRAP is
 
@@ -288,7 +288,7 @@ The original code is distributed under the [Apache License 2.0](LICENSE) (see [N
 
 ## Canadá
 
-Elige **Canadá** al iniciar sesión para acceder al reconocimiento, las listas, la administración, el historial y el dashboard del país. La identidad combina provincia o territorio y matrícula. Canadá usa el registro local, el detector semilla 2 entrenado en USA y el OCR global. La apertura automática está desactivada y la validación con placas canadienses está pendiente. El manual de usuario menciona el perfil canadiense en la sección 1.5. [Guía del perfil](docs/canada_app_integration.md) · [Notebook](notebooks/canada/) · [Datos](datasets/canada/).
+Elige **Canadá** al iniciar sesión para acceder al reconocimiento, las listas, la administración, el historial y el dashboard del país. La identidad combina provincia o territorio y matrícula. Canadá usa el registro local, el detector semilla 2 entrenado en USA y el OCR global. La apertura automática está desactivada. El manual de usuario menciona el perfil canadiense en la sección 1.5. [Guía del perfil](docs/canada_app_integration.md) · [Notebook](notebooks/canada/) · [Datos](datasets/canada/).
 
 ## Contenido
 
