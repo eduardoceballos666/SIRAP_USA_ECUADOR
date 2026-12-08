@@ -5,8 +5,9 @@ import { language, setLanguage, t } from '../src/i18n.js'
 
 const login = readFileSync(new URL('../src/views/LoginView.vue', import.meta.url), 'utf8')
 
-test('the login title reads "Sign in to SIRAP" in italics and the selector "Plate Detection Country"', () => {
+test('the login title (in italics) and button read "Sign in to SIRAP"; the selector "Plate Detection Country"', () => {
   assert.match(login, /<h1 class="[^"]*\bitalic\b[^"]*">\{\{ \$t\("Iniciar sesión en SIRAP"\) \}\}<\/h1>/)
+  assert.match(login, /<button class="btn-primary w-full" :disabled="loading">\{\{ \$t\(loading \? 'Ingresando…' : 'Iniciar sesión en SIRAP'\) \}\}<\/button>/)
   assert.match(login, /<label class="field-label" for="login-country">\{\{ \$t\('País de detección de placas'\) \}\}<\/label>/)
   // Room for the longer label: a wider card, and on a phone language and country one under the other.
   assert.match(login, /<div class="w-full max-w-lg">/)
