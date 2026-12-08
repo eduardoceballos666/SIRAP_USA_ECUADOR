@@ -968,9 +968,9 @@ onMounted(async () => {
             <div><dt>{{ $t("Marca") }}</dt><dd :title="vehicleDisplay.marca">{{ vehicleDisplay.marca || '—' }}</dd></div>
             <div><dt>{{ $t("Modelo") }}</dt><dd :title="vehicleDisplay.modelo">{{ vehicleDisplay.modelo || '—' }}</dd></div>
             <div><dt>{{ $t("Año") }}</dt><dd :title="vehicleDisplay.anio">{{ vehicleDisplay.anio || '—' }}</dd></div>
-            <div v-if="session.country === 'canada'"><dt>{{ $t('Provincia o territorio') }}</dt><dd>{{ manualJurisdiction || '—' }}</dd></div>
+            <div v-if="session.country === 'canada'" class="vehicle-extra-row"><dt>{{ $t('Provincia o territorio') }}</dt><dd>{{ manualJurisdiction || '—' }}</dd></div>
             <div v-else class="vehicle-carrier-row"><dt>{{ $t("Cia. de transporte") }}</dt><dd :title="vehicleDisplay.transportista">{{ vehicleDisplay.transportista || '—' }}</dd></div>
-            <div v-for="[label, value] in canadaRows" :key="label"><dt>{{ $t(label) }}</dt><dd :title="value">{{ value }}</dd></div>
+            <div v-for="[label, value] in canadaRows" :key="label" class="vehicle-extra-row"><dt>{{ $t(label) }}</dt><dd :title="value">{{ value }}</dd></div>
           </dl>
           <p v-if="vehicleLookupStatus && !isUSA" class="registered-note" role="status" aria-live="polite">{{ $t(vehicleLookupStatus) }}</p>
           <p v-if="done" class="registered-note" role="status">{{ $t("✓ Lectura registrada en el historial.") }}</p>

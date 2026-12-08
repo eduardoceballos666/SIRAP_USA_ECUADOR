@@ -30,7 +30,7 @@
 
 ## Canada
 
-Select **Canada** at login to use the Canadian registry, recognition, access lists, dashboard and history. Records use the issuing province or territory and serial, for example `CA:ON:DEMO123`. The profile starts with the USA-trained seed-2 detector and global OCR. Canadian validation is pending and automatic opening is disabled. [Integration guide](docs/canada_app_integration.md) · [Canadian notebook](notebooks/canada/) · [Data](datasets/canada/).
+Select **Canada** at login to use the Canadian registry, recognition, access lists, dashboard and history. Records use the issuing province or territory and serial, for example `CA:ON:DEMO123`. The profile starts with the USA-trained seed-2 detector and global OCR. Automatic opening is disabled. A first one-time test on 14 held-out Canadian photographs (15 plates) found 13 plates at the 0.70 threshold, with 2 false detections ([report](results/canada/metrics/canada_seed2_independent_ceaf7b0c692d.json)); the sample is small. The user manual mentions the Canadian profile in section 1.5. [Integration guide](docs/canada_app_integration.md) · [Canadian notebook](notebooks/canada/) · [Data](datasets/canada/).
 
 ## What SIRAP is
 
@@ -42,7 +42,7 @@ SIRAP helps a vehicle checkpoint (*garita*) identify license plates in photos, v
 </p>
 <p align="center"><em>Left: Ecuador, an authorized plate. Right: United States, the state and serial confirmed in two frames. Screenshots come from a test installation with sample photographs and fictitious demo data.</em></p>
 
-The login screen asks for the **country** and the **interface language**. The country is bound to the session token and to recognition, registry, lists and history, so each profile keeps its own data. All three profiles share the same screens, the same plate detector and the same OCR engine; they differ in how a plate is interpreted and in the rules for opening.
+SIRAP identifies plates from **Ecuador**, the **United States** and **Canada**; for Canada it reads the issuing province or territory together with the serial. The login screen asks for the **plate detection country** and the **interface language**. The country is bound to the session token and to recognition, registry, lists and history, so each profile keeps its own data. All three profiles share the same screens, the same plate detector and the same OCR engine; they differ in how a plate is interpreted and in the rules for opening.
 
 ## Ecuador and United States at a glance
 
@@ -288,7 +288,7 @@ The original code is distributed under the [Apache License 2.0](LICENSE) (see [N
 
 ## Canadá
 
-Elige **Canadá** al iniciar sesión para acceder al reconocimiento, las listas, la administración, el historial y el dashboard del país. La identidad combina provincia o territorio y matrícula. Canadá usa el registro local, el detector semilla 2 entrenado en USA y el OCR global. La apertura automática está desactivada y la validación con placas canadienses está pendiente. [Guía del perfil](docs/canada_app_integration.md) · [Notebook](notebooks/canada/) · [Datos](datasets/canada/).
+Elige **Canadá** al iniciar sesión para acceder al reconocimiento, las listas, la administración, el historial y el dashboard del país. La identidad combina provincia o territorio y matrícula. Canadá usa el registro local, el detector semilla 2 entrenado en USA y el OCR global. La apertura automática está desactivada. Una primera prueba única con 14 fotografías canadienses reservadas (15 placas) encontró 13 placas con el umbral de 0,70, con 2 detecciones falsas ([informe](results/canada/metrics/canada_seed2_independent_ceaf7b0c692d.json)); la muestra es pequeña. El manual de usuario menciona el perfil canadiense en la sección 1.5. [Guía del perfil](docs/canada_app_integration.md) · [Notebook](notebooks/canada/) · [Datos](datasets/canada/).
 
 ## Contenido
 
@@ -304,7 +304,7 @@ SIRAP ayuda a una garita vehicular a identificar placas en fotos, fotogramas de 
 </p>
 <p align="center"><em>Izquierda: Ecuador, placa autorizada. Derecha: Estados Unidos, estado y matrícula confirmados en dos cuadros. Las capturas provienen de una instalación de prueba con fotografías de ejemplo y datos de demostración ficticios.</em></p>
 
-Al iniciar sesión se elige el **país** y el **idioma de la interfaz**. El país queda ligado al token de sesión y al reconocimiento, el registro, las listas y el historial, de modo que cada perfil conserva sus propios datos. Los tres perfiles comparten las mismas pantallas, el mismo detector de placas y el mismo motor OCR; difieren en cómo se interpreta la placa y en las reglas de apertura.
+SIRAP identifica placas de **Ecuador**, **Estados Unidos** y **Canadá**; en Canadá lee la provincia o el territorio emisor junto con la matrícula. Al iniciar sesión se elige el **país de detección de placas** y el **idioma de la interfaz**. El país queda ligado al token de sesión y al reconocimiento, el registro, las listas y el historial, de modo que cada perfil conserva sus propios datos. Los tres perfiles comparten las mismas pantallas, el mismo detector de placas y el mismo motor OCR; difieren en cómo se interpreta la placa y en las reglas de apertura.
 
 ## Ecuador y Estados Unidos de un vistazo
 
