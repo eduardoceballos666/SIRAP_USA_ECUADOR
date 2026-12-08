@@ -41,11 +41,42 @@ def chrome_path() -> str | None:
     return None  # Playwright's own Chromium
 
 
+DEMO_SCENE_SOURCE = ROOT / "data/samples/garita1_GSA-1234.jpg"
+PLATE_CENTRE = (364, 254)  # screenshot_server.py reads the plate inside (314, 229)-(414, 279)
+
+
+def draw_demo_scene(out: Path) -> Path:
+    """The repository's sample photograph with an ORIGINAL plate drawn over its own one (no third-party plate image).
+
+    The plate (ONTARIO / DEMO123 / DEMO PLATE) is fictitious. It is drawn six times larger and scaled down, then
+    softened slightly so it blends with the sample photograph.
+    """
+    from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+    scene = Image.open(DEMO_SCENE_SOURCE).convert("RGB")
+    k = 6
+    width, height = 100 * k, 50 * k
+    plate = Image.new("RGB", (width, height), (246, 247, 244))
+    draw = ImageDraw.Draw(plate)
+    draw.rounded_rectangle((0, 0, width - 1, height - 1), radius=4 * k, outline=(24, 40, 92), width=int(1.6 * k),
+                           fill=(246, 247, 244))
+    bold = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    size = 24
+    while draw.textlength("DEMO123", font=ImageFont.truetype(bold, size * k)) > 88 * k:
+        size -= 1
+    for text, top, font_size, colour in (("ONTARIO", 4, 7, (24, 40, 92)), ("DEMO123", 16, size, (20, 24, 34)),
+                                         ("DEMO PLATE", 41, 5, (24, 40, 92))):
+        font = ImageFont.truetype(bold, int(font_size * k))
+        draw.text(((width - draw.textlength(text, font=font)) / 2, top * k), text, font=font, fill=colour)
+    plate = plate.resize((100, 50), Image.LANCZOS).filter(ImageFilter.GaussianBlur(0.35))
+    scene.paste(plate, (PLATE_CENTRE[0] - 50, PLATE_CENTRE[1] - 25))
+    scene.save(out, quality=92)
+    return out
+
+
 def demo_video(workdir: Path) -> Path:
     """A few seconds of the Canadian demo scene with light noise, so two frames are really distinct."""
-    scene, video = workdir / "canada_demo_scene.jpg", workdir / "canada_demo_video.webm"
-    subprocess.run([sys.executable, str(HERE / "make_canada_demo_scene.py"), str(ROOT / "data/samples/garita1_GSA-1234.jpg"),
-                    str(scene)], check=True, capture_output=True)
+    scene, video = draw_demo_scene(workdir / "canada_demo_scene.jpg"), workdir / "canada_demo_video.webm"
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-loop", "1", "-i", str(scene), "-vf",
                     "noise=alls=3:allf=t,format=yuv420p", "-t", "12", "-r", "10", "-c:v", "libvpx", "-b:v", "2M", str(video)],
                    check=True)
