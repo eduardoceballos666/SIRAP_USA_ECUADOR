@@ -33,7 +33,7 @@ os.chdir(ROOT)
 
 from src.model import Recognition  # noqa: E402
 
-PLATE_BOX = (314.0, 229.0, 414.0, 279.0)  # where make_*_demo_scene.py draws the plate on data/samples/garita1
+PLATE_BOX = (314.0, 229.0, 414.0, 279.0)  # where take_screenshots.py draws the demo plate on data/samples/garita1
 READINGS = {
     "canada": dict(plate="DEMO123", jurisdiction="ON", jurisdiction_name="Ontario", jurisdiction_status="name_read",
                    identity_key="CA:ON:DEMO123", lookup_key="CA:ON:DEMO123"),
