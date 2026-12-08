@@ -35,13 +35,13 @@ async function submit() {
 
 <template>
   <div class="grid min-h-screen place-items-center bg-navy-900 p-4">
-    <div class="w-full max-w-md">
+    <div class="w-full max-w-lg">
       <SirapLogo class="mb-6" />
       <form class="card space-y-4" @submit.prevent="submit">
-        <h1 class="text-xl font-bold">{{ $t("Iniciar sesión") }}</h1>
-        <div class="login-profile-fields grid grid-cols-[minmax(0,4fr)_minmax(0,6fr)] gap-3">
+        <h1 class="text-xl font-bold italic">{{ $t("Iniciar sesión en SIRAP") }}</h1>
+        <div class="login-profile-fields grid grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(0,4fr)_minmax(0,6fr)]">
           <LanguageSwitcher />
-          <div><label class="field-label" for="login-country">{{ $t('País') }}</label>
+          <div><label class="field-label" for="login-country">{{ $t('País de detección de placas') }}</label>
             <div class="login-country-row">
               <select id="login-country" v-model="country" class="field" :disabled="loading" required>
                 <option value="ecuador">{{ $t('Ecuador') }}</option><option value="usa">{{ $t('Estados Unidos') }}</option>

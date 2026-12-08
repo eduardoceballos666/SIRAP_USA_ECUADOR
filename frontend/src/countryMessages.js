@@ -268,6 +268,9 @@ rows.push(...[
   ['Motor', 'Engine', 'Motor', 'Moteur', 'Motor', 'Motore'],
   ['Ver detalles del vehículo en J.D. Power', 'See Vehicle Details on J.D. Power', 'Ver detalhes do veículo no J.D. Power', 'Voir les détails du véhicule sur J.D. Power', 'Fahrzeugdetails auf J.D. Power ansehen', 'Vedi i dettagli del veicolo su J.D. Power'],
   ['Ver detalles del vehículo en J.D. Power (se abre en una pestaña nueva)', 'See Vehicle Details on J.D. Power (opens in a new tab)', 'Ver detalhes do veículo no J.D. Power (abre em uma nova aba)', 'Voir les détails du véhicule sur J.D. Power (s’ouvre dans un nouvel onglet)', 'Fahrzeugdetails auf J.D. Power ansehen (wird in einem neuen Tab geöffnet)', 'Vedi i dettagli del veicolo su J.D. Power (si apre in una nuova scheda)'],
+  // Login screen
+  ['Iniciar sesión en SIRAP', 'Sign in to SIRAP', 'Entrar no SIRAP', 'Se connecter à SIRAP', 'Bei SIRAP anmelden', 'Accedi a SIRAP'],
+  ['País de detección de placas', 'Plate Detection Country', 'País de detecção de placas', 'Pays de détection des plaques', 'Land der Kennzeichenerkennung', 'Paese di rilevamento targhe'],
 ])
 export const countryMessages = Object.fromEntries(['en', 'pt', 'fr', 'de', 'it'].map((language, index) =>
   [language, Object.fromEntries(rows.map((row) => [row[0], row[index + 1]]))]))
