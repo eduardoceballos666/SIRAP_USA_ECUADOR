@@ -587,6 +587,14 @@ def test_section_22_checks_its_helpers_before_it_records_the_one_time_attempt(tm
     assert list(tmp_path.iterdir()) == []  # no attempt marker, no report
 
 
+def test_colab_saves_the_notebooks_without_cell_outputs():
+    # Colab saves straight to GitHub; outputs once carried third-party photographs into the public history.
+    import json
+    from pathlib import Path
+    for path in sorted(Path(__file__).resolve().parents[1].glob("notebooks/*/sirap_backend_*.ipynb")):
+        assert json.loads(path.read_text(encoding="utf-8"))["metadata"]["colab"]["private_outputs"] is True, path.name
+
+
 def test_every_notebook_call_fits_the_function_section_2_imports():
     # A call with an argument the imported function does not take fails only in Colab, with the private model loaded.
     import ast
