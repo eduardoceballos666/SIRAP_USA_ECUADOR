@@ -60,7 +60,7 @@ async function submit() {
           <input id="p" v-model="password" type="password" class="field" autocomplete="current-password" required />
         </div>
         <p v-if="error" class="rounded-lg bg-bad-soft px-3 py-2 text-sm font-semibold text-bad">{{ $t(error) }}</p>
-        <button class="btn-primary w-full" :disabled="loading">{{ $t(loading ? 'Ingresando…' : 'Ingresar') }}</button>
+        <button class="btn-primary w-full" :disabled="loading">{{ $t(loading ? 'Ingresando…' : 'Iniciar sesión en SIRAP') }}</button>
       </form>
     </div>
   </div>
