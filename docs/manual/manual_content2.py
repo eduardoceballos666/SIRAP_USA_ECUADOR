@@ -309,8 +309,8 @@ def ch_admin(d) -> None:
     d.ul([
         ("Username: 3 to 40 characters (letters, digits, <code>_</code>, <code>.</code>, <code>-</code>). Initial password: at least 8 characters.",
          "Usuario: de 3 a 40 caracteres (letras, dígitos, <code>_</code>, <code>.</code>, <code>-</code>). Contraseña inicial: al menos 8 caracteres."),
-        ("Roles: Operator, Supervisor or Administrator (see chapter 2). Users are shared by both countries.",
-         "Roles: Operador, Supervisor o Administrador (véase el capítulo 2). Los usuarios son comunes a ambos países."),
+        ("Roles: Operator, Supervisor or Administrator (see chapter 2). Users are shared by all the countries.",
+         "Roles: Operador, Supervisor o Administrador (véase el capítulo 2). Los usuarios son comunes a todos los países."),
         ("The last active administrator cannot be deactivated.", "No se puede inactivar al último administrador activo."),
         ("<b>Edit</b> changes the name and role or resets the password; deactivating an account keeps its history.",
          "<b>Editar</b> cambia el nombre y el rol o restablece la contraseña; inactivar una cuenta conserva su historial."),

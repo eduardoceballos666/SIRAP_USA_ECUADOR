@@ -11,6 +11,7 @@ structure. Screenshots are read from ``docs/manual/screenshots/<lang>/``.
 from __future__ import annotations
 
 import html
+import os
 import re
 import sys
 from pathlib import Path
@@ -25,7 +26,7 @@ OUTPUT = {"en": "SIRAP_Manual_EN.pdf", "es": "SIRAP_Manual_ES.pdf"}
 
 UI = {
     "title": ("SIRAP User Manual", "Manual de usuario de SIRAP"),
-    "footer": ("SIRAP · User Manual · Ecuador and United States of America", "SIRAP · Manual de usuario · Ecuador y Estados Unidos de América"),
+    "footer": ("SIRAP · User Manual · Ecuador, United States of America and Canada", "SIRAP · Manual de usuario · Ecuador, Estados Unidos de América y Canadá"),
     "toc": ("Contents", "Contenido"),
     "figure": ("Figure", "Figura"),
     "table": ("Table", "Tabla"),
@@ -227,9 +228,9 @@ def cover(d: Doc) -> str:
   <h1>{L(UI['title'])}</h1>
   <div class="sub">{L(("Automatic License Plate Detection and Recognition System for vehicle access control.",
                        "Sistema de Detección y Reconocimiento Automático de Placas para el control de acceso vehicular."))}</div>
-  <div class="chips"><span>Ecuador</span><span>{L(("United States of America", "Estados Unidos de América"))}</span></div>
+  <div class="chips"><span>Ecuador</span><span>{L(("United States of America", "Estados Unidos de América"))}</span><span>{L(("Canada", "Canadá"))}</span></div>
   <div class="meta">
-    <div><b>{L(("Version", "Versión"))}:</b> {L(("November 2026", "Noviembre de 2026"))} · {L(("Web application (Vue 3 + FastAPI)", "Aplicación web (Vue 3 + FastAPI)"))}</div>
+    <div><b>{L(("Version", "Versión"))}:</b> {L(("December 2026", "Diciembre de 2026"))} · {L(("Web application (Vue 3 + FastAPI)", "Aplicación web (Vue 3 + FastAPI)"))}</div>
     <div><b>{L(("Application", "Aplicación"))}:</b> https://eduardoceballos-sirap-usa-ecuador-hf.hf.space</div>
     <div><b>{L(("Source code", "Código fuente"))}:</b> github.com/eduardoceballos666/SIRAP_USA_ECUADOR · Apache-2.0</div>
     <div><b>{L(("Authors", "Autores"))}:</b> Eduardo Alejandro Ceballos Jijón · Christian Xavier Valle Marideña</div>
@@ -268,7 +269,9 @@ def write_pdf(html_text: str, out: Path) -> None:
     tmp = out.with_suffix(".html")
     tmp.write_text(html_text, encoding="utf-8")
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        chrome = os.environ.get("SIRAP_CHROME") or next((c for c in ("/usr/bin/google-chrome", "/usr/bin/chromium")
+                                                          if Path(c).exists()), None)
+        browser = p.chromium.launch(executable_path=chrome)  # None: Playwright's own Chromium
         page = browser.new_page()
         page.goto(tmp.as_uri())
         page.wait_for_load_state("load")

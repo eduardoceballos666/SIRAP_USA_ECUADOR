@@ -29,10 +29,15 @@ def preface(d) -> None:
         "los procedimientos de principio a fin. Si es la primera vez, lea los capítulos 1 a 5 (o 1 a 4 y 6 para Estados "
         "Unidos de América) y la lista de comprobación del operador del capítulo 15; el resto es material de consulta.",
     )
+    d.note("info", ("Canada", "Canadá"),
+           "SIRAP also identifies <b>Canadian plates</b>. This manual details the Ecuador and United States of America "
+           "profiles; section 1.5 summarizes how the Canadian profile works.",
+           "SIRAP también identifica <b>placas de Canadá</b>. Este manual detalla los perfiles de Ecuador y de Estados Unidos "
+           "de América; la sección 1.5 resume cómo funciona el perfil canadiense.")
     d.h2("Quick route: record an entry", "Ruta rápida: registrar una entrada")
     d.steps([
-        ("Sign in, choosing your language and the country (Ecuador or USA).",
-         "Ingrese eligiendo su idioma y el país (Ecuador o USA)."),
+        ("Sign in, choosing your language and the plate detection country (Ecuador, USA or Canada).",
+         "Ingrese eligiendo su idioma y el país de detección de placas (Ecuador, USA o Canadá)."),
         ("Choose the checkpoint and set the operation to <b>Entry</b>.",
          "Elija la garita y deje la operación en <b>Entrada</b>."),
         ("Upload a photo or video, or use a camera.", "Suba una foto o un video, o use una cámara."),
@@ -69,6 +74,14 @@ def preface(d) -> None:
         "banderas de los países, por lo que no muestran la bandera del menú izquierdo ni de la barra de control. El botón de "
         "J.D. Power es real, pero la página de J.D. Power que abre no se reproduce aquí. Nada de esto representa una operación "
         "ni un vehículo reales.",
+    )
+    d.p(
+        "The Canadian screens (plate DEMO123, Ontario) were produced in the same way: a plate drawn for this guide, a simulated "
+        "reading response and a simulated answer from the vehicle-data service, with a fictitious vehicle. The two-frame "
+        "confirmation, the access rule and the rest of the screen are the real application.",
+        "Las pantallas de Canadá (placa DEMO123, Ontario) se obtuvieron de la misma manera: una placa dibujada para esta guía, "
+        "una respuesta de lectura simulada y una respuesta simulada del servicio de datos del vehículo, con un vehículo "
+        "ficticio. La confirmación en dos cuadros, la regla de acceso y el resto de la pantalla son la aplicación real.",
     )
     d.p(
         "If this guide differs from the deployed application, the configuration verified by your system administrator prevails.",
@@ -198,26 +211,62 @@ def ch_about(d) -> None:
            "separado. Las imágenes de ejemplo y los datos DEMO sirven solo para aprender y no son evidencia de una operación real.")
 
 
+    d.h2("Canadian plates", "Placas de Canadá")
+    d.p(
+        "SIRAP also identifies plates from <b>Canada</b>: choose <b>Canada</b> in <b>Plate Detection Country</b> when you sign in. "
+        "A Canadian plate is identified by its issuing <b>province or territory</b> and its serial, for example <b>ON · DEMO123</b> "
+        "(stored as <code>CA:ON:DEMO123</code>). SIRAP reads the province or territory printed on the plate (its name or its "
+        "slogan); when it cannot be read, the operator chooses it. The Canadian profile uses the same screens, detector, OCR "
+        "and thresholds, confirms the plate in two distinct frames like the United States of America profile, and keeps its "
+        "own registry, lists and history. <b>Automatic opening is switched off for Canada</b>: the result stays in "
+        "<b>Manual review</b> and the operator decides. When the RegCheck or CarsXE vehicle-data services are configured, the "
+        "<b>Vehicle details</b> panel shows the make, model, year, VIN and other data of the vehicle, never of its owner.",
+        "SIRAP también identifica placas de <b>Canadá</b>: elija <b>Canadá</b> en <b>País de detección de placas</b> al iniciar "
+        "sesión. Una placa canadiense se identifica por su <b>provincia o territorio</b> emisor y su matrícula, por ejemplo "
+        "<b>ON · DEMO123</b> (se guarda como <code>CA:ON:DEMO123</code>). SIRAP lee la provincia o el territorio impreso en la "
+        "placa (su nombre o su lema); si no puede leerse, el operador lo elige. El perfil canadiense usa las mismas pantallas, "
+        "el mismo detector, el mismo OCR y los mismos umbrales, confirma la placa en dos cuadros distintos como el perfil de "
+        "Estados Unidos de América y conserva su propio registro, listas e historial. <b>La apertura automática está desactivada "
+        "en Canadá</b>: el resultado queda en <b>Verificación manual</b> y decide el operador. Cuando están configurados los "
+        "servicios de datos de vehículos RegCheck o CarsXE, el panel <b>Detalles del vehículo</b> muestra la marca, el modelo, "
+        "el año, el VIN y otros datos del vehículo, nunca de su propietario.",
+    )
+    d.fig("33_canada_confirmed",
+          "Canada profile: the plate DEMO123 from Ontario confirmed in two frames (2/2). Automatic opening is disabled, so the "
+          "result is <b>Manual review</b>; the <b>Vehicle details</b> panel shows the data returned by the vehicle-data service. "
+          "Demonstration: drawn plate, simulated reading and fictitious vehicle.",
+          "Perfil de Canadá: la placa DEMO123 de Ontario confirmada en dos cuadros (2/2). La apertura automática está "
+          "desactivada, por lo que el resultado es <b>Verificación manual</b>; el panel <b>Detalles del vehículo</b> muestra los "
+          "datos que devolvió el servicio de datos del vehículo. Demostración: placa dibujada, lectura simulada y vehículo ficticio.")
+    d.p(
+        "Its accuracy on Canadian plates has only been measured on a small set of photographs, so check every reading before acting.",
+        "Su precisión con placas canadienses solo se ha medido en un conjunto pequeño de fotografías, por lo que debe revisar "
+        "cada lectura antes de actuar.",
+    )
+
+
 # ---------------------------------------------------------------------------------------------------------------
 def ch_signin(d) -> None:
     d.h1("Signing in and getting around", "Ingreso y navegación")
     d.h2("Sign in", "Iniciar sesión")
     d.steps([
         ("Open the SIRAP address in your browser.", "Abra la dirección de SIRAP en su navegador."),
-        ("Choose the interface <b>Language</b> and the <b>Country</b>: Ecuador or USA (the United States of America profile). In a browser with nothing saved, "
+        ("Choose the interface <b>Language</b> and the <b>Plate Detection Country</b>: Ecuador, USA (the United States of America profile) or Canada. In a browser with nothing saved, "
          "<b>USA</b> and <b>English</b> come preselected; your choice is remembered in that browser.",
-         "Elija el <b>Idioma</b> de la interfaz y el <b>País</b>: Ecuador o USA (el perfil de Estados Unidos de América). En un navegador sin preferencias "
+         "Elija el <b>Idioma</b> de la interfaz y el <b>País de detección de placas</b>: Ecuador, USA (el perfil de Estados Unidos de América) o Canadá. En un navegador sin preferencias "
          "guardadas vienen preseleccionados <b>USA</b> e <b>inglés</b>; su elección se recuerda en ese navegador."),
         ("Type your <b>Username</b> and <b>Password</b>.", "Escriba su <b>Usuario</b> y su <b>Contraseña</b>."),
-        ("Press <b>Sign in</b>. You arrive at <b>Recognition and Access</b>.",
-         "Pulse <b>Ingresar</b>. Llegará a <b>Reconocimiento y Acceso</b>."),
+        ("Press <b>Sign in to SIRAP</b>. You arrive at <b>Recognition and Access</b>.",
+         "Pulse <b>Iniciar sesión en SIRAP</b>. Llegará a <b>Reconocimiento y Acceso</b>."),
     ])
     d.fig("30_login_usa", "Sign-in screen with USA selected, the initial default: the U.S. flag appears beside the "
-          "<b>Country</b> selector as soon as the screen opens.",
+          "<b>Plate Detection Country</b> selector as soon as the screen opens.",
           "Pantalla de inicio de sesión con USA seleccionado, la opción inicial: la bandera de EE. UU. aparece junto "
-          "al selector de <b>País</b> desde que se abre la pantalla.", narrow=True)
+          "al selector de <b>País de detección de placas</b> desde que se abre la pantalla.", narrow=True)
     d.fig("01_login", "The same screen with Ecuador selected: the flag beside the selector changes with the country.",
           "La misma pantalla con Ecuador seleccionado: la bandera junto al selector cambia con el país.", narrow=True)
+    d.fig("30_login_canada", "With Canada selected, the Canadian flag appears beside the selector (see section 1.5).",
+          "Con Canadá seleccionado aparece la bandera canadiense junto al selector (vea la sección 1.5).", narrow=True)
     d.p(
         "The flag of the chosen country is repeated once you are signed in, so you can tell at a glance which profile you are "
         "working in: a waving flag at the bottom of the left menu (hidden when the window is too short) and a small flag next "
@@ -228,11 +277,11 @@ def ch_signin(d) -> None:
     )
     d.note("info", ("Country and session", "País y sesión"),
            "The country you choose is attached to your session: recognition, registry, lists, history, dashboard and demo data "
-           "all belong to that country. To work in the other country, sign out and sign in again. Users and checkpoints are "
-           "shared by both countries. Sessions last 12 hours by default; sign out when you leave the computer unattended.",
+           "all belong to that country. To work in another country, sign out and sign in again. Users and checkpoints are "
+           "shared by all the countries. Sessions last 12 hours by default; sign out when you leave the computer unattended.",
            "El país que elige queda asociado a su sesión: el reconocimiento, el registro, las listas, el historial, el "
-           "dashboard y los datos de demostración pertenecen a ese país. Para trabajar en el otro país, cierre sesión e "
-           "ingrese de nuevo. Los usuarios y las garitas son comunes a ambos países. Las sesiones duran 12 horas de forma "
+           "dashboard y los datos de demostración pertenecen a ese país. Para trabajar en otro país, cierre sesión e "
+           "ingrese de nuevo. Los usuarios y las garitas son comunes a todos los países. Las sesiones duran 12 horas de forma "
            "predeterminada; cierre sesión cuando deje el equipo sin supervisión.")
     d.h2("Roles", "Roles")
     d.table(
