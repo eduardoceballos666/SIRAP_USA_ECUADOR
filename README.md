@@ -30,7 +30,7 @@
 
 ## Canada
 
-Select **Canada** at login to use the Canadian registry, recognition, access lists, dashboard and history. Records use the issuing province or territory and serial, for example `CA:ON:DEMO123`. The profile starts with the USA-trained seed-2 detector and global OCR. Automatic opening is disabled. A first one-time test on 14 held-out Canadian photographs (15 plates) found 13 plates at the 0.70 threshold, with 2 false detections ([report](results/canada/metrics/canada_seed2_independent_ceaf7b0c692d.json)); the sample is small. The user manual mentions the Canadian profile in section 1.5. [Integration guide](docs/canada_app_integration.md) · [Canadian notebook](notebooks/canada/) · [Data](datasets/canada/).
+Select **Canada** at login to use the Canadian registry, recognition, access lists, dashboard and history. Records use the issuing province or territory and serial, for example `CA:ON:DEMO123`. The profile starts with the USA-trained seed-2 detector and global OCR. Canadian validation is pending and automatic opening is disabled. The user manual mentions the Canadian profile in section 1.5. [Integration guide](docs/canada_app_integration.md) · [Canadian notebook](notebooks/canada/) · [Data](datasets/canada/).
 
 ## What SIRAP is
 
@@ -288,7 +288,7 @@ The original code is distributed under the [Apache License 2.0](LICENSE) (see [N
 
 ## Canadá
 
-Elige **Canadá** al iniciar sesión para acceder al reconocimiento, las listas, la administración, el historial y el dashboard del país. La identidad combina provincia o territorio y matrícula. Canadá usa el registro local, el detector semilla 2 entrenado en USA y el OCR global. La apertura automática está desactivada. Una primera prueba única con 14 fotografías canadienses reservadas (15 placas) encontró 13 placas con el umbral de 0,70, con 2 detecciones falsas ([informe](results/canada/metrics/canada_seed2_independent_ceaf7b0c692d.json)); la muestra es pequeña. El manual de usuario menciona el perfil canadiense en la sección 1.5. [Guía del perfil](docs/canada_app_integration.md) · [Notebook](notebooks/canada/) · [Datos](datasets/canada/).
+Elige **Canadá** al iniciar sesión para acceder al reconocimiento, las listas, la administración, el historial y el dashboard del país. La identidad combina provincia o territorio y matrícula. Canadá usa el registro local, el detector semilla 2 entrenado en USA y el OCR global. La apertura automática está desactivada y la validación con placas canadienses está pendiente. El manual de usuario menciona el perfil canadiense en la sección 1.5. [Guía del perfil](docs/canada_app_integration.md) · [Notebook](notebooks/canada/) · [Datos](datasets/canada/).
 
 ## Contenido
 
