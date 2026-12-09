@@ -44,3 +44,40 @@ test('sentences spell out the full country name, while the short labels stay "US
     setLanguage(initial)
   }
 })
+
+test('the sidebar country selector is labelled "Plate Detection Country" in every language', () => {
+  const initial = language.value
+  const key = 'País de detección de placas'
+  const expected = {
+    es: key,
+    en: 'Plate Detection Country',
+    pt: 'País de detecção de placas',
+    fr: 'Pays de détection des plaques',
+    de: 'Land der Kennzeichenerkennung',
+    it: 'Paese di rilevamento targhe',
+  }
+  try {
+    for (const [locale, label] of Object.entries(expected)) {
+      setLanguage(locale)
+      assert.equal(t(key), label, locale)
+    }
+  } finally {
+    setLanguage(initial)
+  }
+})
+
+test('the country selector bubble explains that switching country returns to the login screen', () => {
+  const initial = language.value
+  const key = 'Al cambiar el país de detección se vuelve a mostrar la pantalla de inicio de sesión: cada país es una aplicación diferente.'
+  try {
+    for (const locale of ['en', 'es', 'pt', 'fr', 'de', 'it']) {
+      setLanguage(locale)
+      assert.ok(t(key).length > 20, locale)
+      if (locale !== 'es') assert.notEqual(t(key), key, locale)
+    }
+    setLanguage('en')
+    assert.equal(t(key), 'Changing the plate detection country returns you to the login screen: each country is a different application.')
+  } finally {
+    setLanguage(initial)
+  }
+})

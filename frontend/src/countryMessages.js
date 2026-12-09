@@ -271,6 +271,7 @@ rows.push(...[
   // Login screen
   ['Iniciar sesión en SIRAP', 'Sign in to SIRAP', 'Entrar no SIRAP', 'Se connecter à SIRAP', 'Bei SIRAP anmelden', 'Accedi a SIRAP'],
   ['País de detección de placas', 'Plate Detection Country', 'País de detecção de placas', 'Pays de détection des plaques', 'Land der Kennzeichenerkennung', 'Paese di rilevamento targhe'],
+  ['Al cambiar el país de detección se vuelve a mostrar la pantalla de inicio de sesión: cada país es una aplicación diferente.', 'Changing the plate detection country returns you to the login screen: each country is a different application.', 'Ao mudar o país de detecção, a tela de login é exibida novamente: cada país é um aplicativo diferente.', 'Changer le pays de détection vous ramène à l’écran de connexion : chaque pays est une application différente.', 'Beim Wechsel des Erkennungslands erscheint wieder der Anmeldebildschirm: Jedes Land ist eine eigene Anwendung.', 'Cambiando il paese di rilevamento si torna alla schermata di accesso: ogni paese è un’applicazione diversa.'],
 ])
 export const countryMessages = Object.fromEntries(['en', 'pt', 'fr', 'de', 'it'].map((language, index) =>
   [language, Object.fromEntries(rows.map((row) => [row[0], row[index + 1]]))]))

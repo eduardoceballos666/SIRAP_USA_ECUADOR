@@ -232,7 +232,15 @@
 .plate-form input { min-width:0; min-height:40px; flex:1; padding:7px 11px !important; font-size:15px !important; }
 .plate-form .btn-ghost { min-height:40px; padding:7px 11px; font-size:14px; }
 .state-reading { display:grid; gap:6px; margin-bottom:10px; }
-.country-profile-button { padding:7px 10px; border:1px solid #ffffff55; border-radius:8px; color:#fff; font-size:13px; font-weight:700; }
+.country-profile-button { padding:7px 10px; border:1px solid #ffffff55; border-radius:8px; background:#152744; color:#fff; color-scheme:dark; font-size:13px; font-weight:700; cursor:pointer; }
+.country-profile-button option { background:#152744; color:#fff; }
+.country-profile-button option:checked, .country-profile-button option:hover { background:#2563eb; color:#fff; }
+.country-profile-field { position:relative; display:grid; gap:6px; min-width:0; color:inherit; font-size:12px; font-weight:700; }
+.country-hint { position:absolute; z-index:60; top:0; left:calc(100% + 12px); display:flex; align-items:flex-start; gap:8px; width:max-content; max-width:260px; padding:10px 12px; border:1px solid #cbd5e1; border-radius:10px; background:#fff; color:#0d1b33; box-shadow:0 8px 24px rgba(0,0,0,.28); font-size:12px; font-weight:600; line-height:1.35; opacity:0; visibility:hidden; transform:translateX(-4px); pointer-events:none; transition:opacity .15s ease, transform .15s ease, visibility .15s; }
+.country-hint::before { content:''; position:absolute; top:26px; left:-6px; width:10px; height:10px; border-bottom:1px solid #cbd5e1; border-left:1px solid #cbd5e1; background:#fff; transform:rotate(45deg); }
+.country-hint > svg { flex:none; margin-top:1px; color:#2563eb; }
+.country-profile-field:hover .country-hint, .country-profile-field:focus-within .country-hint { opacity:1; visibility:visible; transform:none; }
+.country-profile-field select { width:100%; min-width:0; }
 .login-country-row { display:flex; align-items:center; gap:10px; }
 .login-country-row .field { flex:1; min-width:0; }
 .login-country-flag { flex:none; width:38px; height:24px; --flag-outline:color-mix(in srgb, var(--color-ink) 45%, transparent); }
@@ -303,6 +311,7 @@
   .app-shell { grid-template-columns:70px minmax(0,1fr); overflow:auto; }
   .app-topbar { position:sticky; top:0; align-items:center; width:70px; height:100dvh; padding:16px 7px 10px; gap:16px; }
   .app-topbar .language-switcher span { display:none; }
+  .app-topbar .country-profile-field span { display:none; }
   .app-topbar .language-switcher select { min-width:58px; width:58px; padding:6px 4px; font-size:10px; }
   .sidebar-brand { width:54px; padding:0; overflow:hidden; }
   .sidebar-brand .text-center { width:190px; transform:translateX(-68px); }

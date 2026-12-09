@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import SirapLogo from '@/components/SirapLogo.vue'
@@ -16,6 +16,7 @@ const router = useRouter()
 const auth = useAuthStore()
 const session = useSessionStore()
 const now = ref(new Date())
+const countryHintId = useId()
 let timer
 onMounted(() => { timer = setInterval(() => (now.value = new Date()), 1000) })
 onBeforeUnmount(() => clearInterval(timer))
@@ -53,9 +54,13 @@ function switchCountry(country) {
     <aside class="app-topbar" :aria-label='$t("Navegación principal")'>
       <RouterLink :to="{ name: 'recognition', params: { country: session.country } }" class="sidebar-brand" :aria-label='$t("SIRAP_USA_ECUADOR_HF: reconocimiento")'><SirapLogo /></RouterLink>
       <LanguageSwitcher />
-      <select class="country-profile-button" :aria-label="$t('Cambiar país')" :value="session.country" @change="switchCountry($event.target.value)">
-        <option v-for="country in COUNTRIES" :key="country" :value="country">{{ $t(country) }}</option>
-      </select>
+      <label class="country-profile-field">
+        <span>{{ $t('País de detección de placas') }}</span>
+        <select class="country-profile-button" :aria-label="$t('País de detección de placas')" :aria-describedby="countryHintId" :value="session.country" @change="switchCountry($event.target.value)">
+          <option v-for="country in COUNTRIES" :key="country" :value="country">{{ $t(country) }}</option>
+        </select>
+        <span :id="countryHintId" class="country-hint" role="tooltip"><AppIcon name="info" :size="16" /><span>{{ $t('Al cambiar el país de detección se vuelve a mostrar la pantalla de inicio de sesión: cada país es una aplicación diferente.') }}</span></span>
+      </label>
       <nav class="top-navigation" :aria-label='$t("Módulos")'>
         <RouterLink v-for="i in items" :key="i.name" :to="i.to" active-class="selected"><AppIcon :name="i.icon" :size="19" /><span>{{ $t(i.label) }}</span></RouterLink>
       </nav>
